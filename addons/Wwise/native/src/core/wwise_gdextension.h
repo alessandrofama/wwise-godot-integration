@@ -2,7 +2,6 @@
 
 #include "core/ak_midi_post.h"
 #include "core/ak_utils.h"
-#include "core/types/wwise_acoustic_texture.h"
 #include "core/utils.h"
 #include "core/wwise_bank_manager.h"
 #include "core/wwise_external_source_info.h"
@@ -29,6 +28,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/templates/hash_set.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <memory>
 
@@ -152,8 +152,8 @@ public:
 	bool set_object_obstruction_and_occlusion(
 			Node* game_object, Node* listener, float f_calculated_obs, float f_calculated_occ);
 
-	bool set_geometry(const Array vertices, const Array triangles, const Ref<WwiseAcousticTexture>& acoustic_texture,
-			float transmission_loss_value, const Node* game_object, bool enable_diffraction,
+	bool set_geometry(const Array vertices, const Array triangles, const Array acoustic_surfaces,
+			const PackedInt32Array& triangle_surface_indices, const Node* game_object, bool enable_diffraction,
 			bool enable_diffraction_on_boundary_edges);
 	bool remove_geometry(const Object* game_object);
 	bool set_geometry_instance(const Object* associated_geometry, const Transform3D& transform,

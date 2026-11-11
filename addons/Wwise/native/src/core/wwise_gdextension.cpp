@@ -7,6 +7,7 @@
 
 #include <AK/Plugin/AllPluginsFactories.h>
 #include <limits>
+#include <vector>
 
 #if defined(AK_EMSCRIPTEN)
 #include "gen/wwise_plugins.gen.h"
@@ -145,8 +146,9 @@ void Wwise::_bind_methods()
 	ClassDB::bind_method(D_METHOD("set_object_obstruction_and_occlusion", "game_object", "listener", "calculated_obs",
 								 "calculated_occ"),
 			&Wwise::set_object_obstruction_and_occlusion);
-	ClassDB::bind_method(D_METHOD("set_geometry", "vertices", "triangles", "acoustic_texture", "transission_loss_value",
-								 "game_object", "enable_diffraction", "enable_diffraction_on_boundary_edges"),
+	ClassDB::bind_method(
+			D_METHOD("set_geometry", "vertices", "triangles", "acoustic_surfaces", "triangle_surface_indices",
+					"game_object", "enable_diffraction", "enable_diffraction_on_boundary_edges"),
 			&Wwise::set_geometry);
 	ClassDB::bind_method(D_METHOD("remove_geometry", "game_object"), &Wwise::remove_geometry);
 	ClassDB::bind_method(
@@ -207,7 +209,6 @@ void Wwise::init()
 		WwiseLogger::log_format(
 				"WwiseGodot: Wwise(R) SDK %s Build %d.", AK_WWISESDK_VERSIONNAME_SHORT, AK_WWISESDK_VERSION_BUILD);
 	}
-
 	WwiseSettings* project_settings = WwiseSettings::get_singleton();
 
 	String root_output_path = project_settings->get_setting(project_settings->integration_settings.root_output_path);
@@ -286,7 +287,6 @@ void Wwise::shutdown()
 		WwiseLogger::log("Sound engine terminated successfully.");
 	}
 }
-
 void Wwise::set_banks_path(const String& p_banks_path)
 {
 	AKASSERT(!p_banks_path.is_empty());
@@ -1035,14 +1035,40 @@ bool Wwise::set_object_obstruction_and_occlusion(
 			emitter_id, listener_id, f_calculated_obs, f_calculated_occ));
 }
 
-bool Wwise::set_geometry(const Array vertices, const Array triangles, const Ref<WwiseAcousticTexture>& acoustic_texture,
-		float transmission_loss_value, const Node* game_object, bool enable_diffraction,
+bool Wwise::set_geometry(const Array vertices, const Array triangles, const Array acoustic_surfaces,
+		const PackedInt32Array& triangle_surface_indices, const Node* game_object, bool enable_diffraction,
 		bool enable_diffraction_on_boundary_edges)
 {
-	AKASSERT(!vertices.is_empty());
-	AKASSERT(!triangles.is_empty());
+	if (vertices.is_empty() || triangles.is_empty() || triangles.size() % 3 != 0 || acoustic_surfaces.is_empty())
+	{
+		WwiseLogger::error("Failed to Set Geometry, geometry arrays must contain vertices, triangles, and surfaces.");
+		return false;
+	}
+
 	ERR_FAIL_COND_V(vertices.size() > static_cast<int64_t>(std::numeric_limits<AkVertIdx>::max()), false);
-	ERR_FAIL_COND_V(triangles.size() / 3 > static_cast<int64_t>(std::numeric_limits<AkTriIdx>::max()), false);
+	int64_t num_triangles = triangles.size() / 3;
+	ERR_FAIL_COND_V(num_triangles > static_cast<int64_t>(std::numeric_limits<AkTriIdx>::max()), false);
+	ERR_FAIL_COND_V(acoustic_surfaces.size() > static_cast<int64_t>(std::numeric_limits<AkSurfIdx>::max()), false);
+	ERR_FAIL_COND_V(triangle_surface_indices.size() != num_triangles, false);
+
+	for (int64_t vertex_index = 0; vertex_index < vertices.size(); ++vertex_index)
+	{
+		ERR_FAIL_COND_V(vertices[vertex_index].get_type() != Variant::VECTOR3, false);
+	}
+
+	for (int64_t triangle_index = 0; triangle_index < num_triangles; ++triangle_index)
+	{
+		int64_t surface_index = triangle_surface_indices[triangle_index];
+		ERR_FAIL_COND_V(surface_index < 0 || surface_index >= acoustic_surfaces.size(), false);
+		for (int vertex_index = 0; vertex_index < 3; ++vertex_index)
+		{
+			Variant index_value = triangles[triangle_index * 3 + vertex_index];
+			ERR_FAIL_COND_V(index_value.get_type() != Variant::INT, false);
+			int64_t index = index_value;
+			ERR_FAIL_COND_V(index < 0 || index >= vertices.size(), false);
+		}
+	}
+
 	AkGameObjectID id = get_ak_game_object_id(game_object);
 
 	if (id == AK_INVALID_GAME_OBJECT)
@@ -1086,31 +1112,53 @@ bool Wwise::set_geometry(const Array vertices, const Array triangles, const Ref<
 		ak_vertices[i] = v;
 	}
 
-	if (triangles.size() % 3 != 0)
-	{
-		WwiseLogger::verbose_format("Wrong number of triangles on GameObject: %s.", game_object->get_path());
-	}
-
-	int64_t num_triangles = triangles.size() / 3;
 	auto ak_triangles = std::make_unique<AkTriangle[]>(static_cast<size_t>(num_triangles));
 
-	AkAcousticSurface surface{};
-	String texture_name = acoustic_texture.is_valid() ? acoustic_texture->get_name() : "";
-	AkUInt32 texture_id = acoustic_texture.is_valid() ? acoustic_texture->get_id() : AK_INVALID_SURFACE;
+	std::vector<AkAcousticSurface> ak_surfaces(static_cast<size_t>(acoustic_surfaces.size()));
+	Vector<String> surface_names;
+	surface_names.resize(acoustic_surfaces.size());
 
-	bool texture_valid = !texture_name.is_empty() && texture_id != AK_INVALID_SURFACE;
-	if (texture_valid)
+	for (int64_t surface_index = 0; surface_index < acoustic_surfaces.size(); ++surface_index)
 	{
-		surface.strName = texture_name.utf8().get_data();
-		surface.textureID = texture_id;
+		WwiseAcousticSurface* source = Object::cast_to<WwiseAcousticSurface>(acoustic_surfaces[surface_index]);
+		AkAcousticSurface& target = ak_surfaces[static_cast<size_t>(surface_index)];
+		target = {};
+		if (!source)
+		{
+			continue;
+		}
+
+		bool enabled = source->get_enable_surface();
+		Ref<WwiseAcousticTexture> texture = source->get_acoustic_texture();
+		String texture_name = texture.is_valid() ? texture->get_name() : String();
+		AkUInt32 texture_id = texture.is_valid() ? texture->get_id() : AK_INVALID_SURFACE;
+		bool texture_valid = !texture_name.is_empty() && texture_id != AK_INVALID_SURFACE;
+		if (enabled && texture_valid)
+		{
+			surface_names.set(surface_index, texture_name);
+			target.textureID = texture_id;
+		}
+		else
+		{
+			target.textureID = 0;
+		}
+
+		target.transmissionLoss = enabled ? source->get_transmission_loss() : 0.0f;
 	}
-	surface.transmissionLoss = transmission_loss_value;
 
-	AkAcousticSurface ak_surfaces[1] = { surface };
-	geometry.NumSurfaces = 1;
-	geometry.Surfaces = ak_surfaces;
+	Vector<CharString> surface_names_utf8;
+	surface_names_utf8.resize(surface_names.size());
 
-	int64_t triangleIdx = 0;
+	for (int64_t i = 0; i < surface_names.size(); ++i)
+	{
+		surface_names_utf8.set(i, surface_names[i].utf8());
+		ak_surfaces[static_cast<size_t>(i)].strName = surface_names_utf8[i].get_data();
+	}
+
+	geometry.NumSurfaces = static_cast<AkSurfIdx>(ak_surfaces.size());
+	geometry.Surfaces = ak_surfaces.data();
+
+	int64_t triangle_index = 0;
 	for (int64_t i = 0; i < num_triangles; i++)
 	{
 		AkTriangle t{};
@@ -1122,13 +1170,14 @@ bool Wwise::set_geometry(const Array vertices, const Array triangles, const Ref<
 		t.point0 = static_cast<AkVertIdx>(verts_remap[index0]);
 		t.point1 = static_cast<AkVertIdx>(verts_remap[index1]);
 		t.point2 = static_cast<AkVertIdx>(verts_remap[index2]);
-		t.surface = 0;
+		int64_t surface_index = triangle_surface_indices[i];
+		t.surface = static_cast<AkSurfIdx>(surface_index);
 
-		ak_triangles[triangleIdx] = t;
+		ak_triangles[triangle_index] = t;
 
 		if (t.point0 != t.point1 && t.point0 != t.point2 && t.point1 != t.point2)
 		{
-			++triangleIdx;
+			++triangle_index;
 		}
 		else
 		{
@@ -1139,7 +1188,7 @@ bool Wwise::set_geometry(const Array vertices, const Array triangles, const Ref<
 	geometry.Vertices = ak_vertices.get();
 	geometry.NumVertices = static_cast<AkVertIdx>(vertex_count);
 	geometry.Triangles = ak_triangles.get();
-	geometry.NumTriangles = static_cast<AkTriIdx>(triangleIdx);
+	geometry.NumTriangles = static_cast<AkTriIdx>(triangle_index);
 	geometry.EnableDiffraction = enable_diffraction;
 	geometry.EnableDiffractionOnBoundaryEdges = enable_diffraction_on_boundary_edges;
 

@@ -628,18 +628,19 @@
 			<return type="bool" />
 			<param index="0" name="vertices" type="Array" />
 			<param index="1" name="triangles" type="Array" />
-			<param index="2" name="acoustic_texture" type="WwiseAcousticTexture" />
-			<param index="3" name="transission_loss_value" type="float" />
+			<param index="2" name="acoustic_surfaces" type="Array" />
+			<param index="3" name="triangle_surface_indices" type="PackedInt32Array" />
 			<param index="4" name="game_object" type="Node" />
 			<param index="5" name="enable_diffraction" type="bool" />
 			<param index="6" name="enable_diffraction_on_boundary_edges" type="bool" />
 			<description>
-				Adds a set of geometry from the SpatialAudio module for geometric reflection and diffraction processing on the given [param game_object]. 
-				[param vertices] should be an Array containing Vertices (Vector3). 
-				Pass an Array of triangles (int) to [param triangles]. 
+				Adds a set of geometry from the SpatialAudio module for geometric reflection and diffraction processing on the given [param game_object].
+				[param vertices] is an Array of Vector3 vertices. [param triangles] is a flat Array of vertex indices, with three indices per triangle.
+				[param acoustic_surfaces] is an Array of WwiseAcousticSurface resources. Enabled surfaces apply their acoustic texture and transmission loss; disabled surfaces use no texture and zero transmission loss.
+				[param triangle_surface_indices] contains one index into [param acoustic_surfaces] for each triangle.
+				The triangle index array must have the same number of entries as there are triangles, and each index must refer to an element in [param acoustic_surfaces].
 				[param enable_diffraction] enables or disables geometric diffraction for this geometry.
-				[param enable_diffraction_on_boundary_edges] enables or disables geometric diffraction on boundary edges for this geometry. 
-				[param acoustic_texture] is a WwiseAcousticTexture type. Pass null here if you don't use Acoustic Textures.
+				[param enable_diffraction_on_boundary_edges] enables or disables geometric diffraction on boundary edges for this geometry.
 				Calls [code]AK::SpatialAudio::SetGeometry[/code].
 				Returns [code]true[/code] if succeeded.
 			</description>
