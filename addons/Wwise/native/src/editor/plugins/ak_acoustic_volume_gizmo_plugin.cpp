@@ -93,7 +93,7 @@ AkAcousticVolume* find_volume(Node3D* p_node)
 	}
 
 	AkGeometry* geometry = Object::cast_to<AkGeometry>(p_node);
-	return geometry ? Object::cast_to<AkAcousticVolume>(geometry->get_parent()) : nullptr;
+	return geometry ? AkAcousticVolumeGizmoPlugin::get_geometry_volume(geometry) : nullptr;
 }
 
 Ref<WwiseAcousticSurface> surface_at(AkGeometry* p_geometry, int p_index)
@@ -290,7 +290,17 @@ AkAcousticVolumeGizmoPlugin::AkAcousticVolumeGizmoPlugin()
 
 void AkAcousticVolumeGizmoPlugin::set_undo_redo_manager(EditorUndoRedoManager* p_undo_redo) { undo_redo = p_undo_redo; }
 
-bool AkAcousticVolumeGizmoPlugin::_has_gizmo(Node3D* p_node) const { return find_volume(p_node) != nullptr; }
+AkAcousticVolume* AkAcousticVolumeGizmoPlugin::get_geometry_volume(AkGeometry* p_geometry)
+{
+	auto* volume = Object::cast_to<AkAcousticVolume>(p_geometry->get_parent());
+	return volume && volume->get_geometry_child() == p_geometry ? volume : nullptr;
+}
+
+bool AkAcousticVolumeGizmoPlugin::_has_gizmo(Node3D* p_node) const
+{
+	return Object::cast_to<AkAcousticVolume>(p_node) ||
+			(Object::cast_to<AkGeometry>(p_node) && Object::cast_to<AkAcousticVolume>(p_node->get_parent()));
+}
 
 String AkAcousticVolumeGizmoPlugin::_get_gizmo_name() const { return "AkAcousticVolume"; }
 

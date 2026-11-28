@@ -2,6 +2,7 @@
 
 #include "core/wwise_logger.h"
 #include "scene/ak_acoustic_volume.h"
+#include <algorithm>
 #include <array>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
@@ -14,6 +15,7 @@
 #include <godot_cpp/classes/convex_polygon_shape3d.hpp>
 #include <godot_cpp/classes/cylinder_mesh.hpp>
 #include <godot_cpp/classes/cylinder_shape3d.hpp>
+#include <godot_cpp/classes/geometry3d.hpp>
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -21,8 +23,10 @@
 #include <godot_cpp/classes/shape3d.hpp>
 #include <godot_cpp/classes/sphere_mesh.hpp>
 #include <godot_cpp/classes/sphere_shape3d.hpp>
+#include <godot_cpp/templates/hash_set.hpp>
 #include <godot_cpp/variant/variant.hpp>
 #include <limits>
+#include <map>
 #include <utility>
 
 namespace
@@ -42,6 +46,94 @@ String mesh_surface_name(const Ref<Mesh>& mesh, int surface_index)
 	}
 
 	return String("Surface ") + itos(surface_index + 1);
+}
+
+Ref<Mesh> mesh_from_convex_points(const PackedVector3Array& p_points)
+{
+	PackedVector3Array points;
+	HashSet<Vector3> seen;
+
+	for (int64_t i = 0; i < p_points.size(); ++i)
+	{
+		const Vector3& point = p_points[i];
+		if (!seen.has(point))
+		{
+			seen.insert(point);
+			points.push_back(point);
+		}
+	}
+
+	if (points.size() < 4)
+	{
+		return {};
+	}
+
+	const PackedInt32Array tetrahedra = Geometry3D::get_singleton()->tetrahedralize_delaunay(points);
+	std::map<std::array<int32_t, 3>, std::array<int32_t, 3>> boundary;
+
+	for (int64_t i = 0; i + 3 < tetrahedra.size(); i += 4)
+	{
+		const Vector3& origin = points[tetrahedra[i]];
+		const Vector3 edge_a = points[tetrahedra[i + 1]] - origin;
+		const Vector3 edge_b = points[tetrahedra[i + 2]] - origin;
+		const Vector3 edge_c = points[tetrahedra[i + 3]] - origin;
+
+		if (edge_a.cross(edge_b).dot(edge_c) == 0)
+		{
+			continue;
+		}
+
+		for (int face = 0; face < 4; ++face)
+		{
+			std::array<int32_t, 3> triangle{
+				tetrahedra[i + (face + 1) % 4],
+				tetrahedra[i + (face + 2) % 4],
+				tetrahedra[i + (face + 3) % 4],
+			};
+			auto key = triangle;
+			std::sort(key.begin(), key.end());
+
+			if (boundary.erase(key) != 0)
+			{
+				continue;
+			}
+
+			const Vector3& a = points[triangle[0]];
+			const Vector3 normal = (points[triangle[1]] - a).cross(points[triangle[2]] - a);
+
+			if (normal.dot(points[tetrahedra[i + face]] - a) < 0)
+			{
+				std::swap(triangle[1], triangle[2]);
+			}
+
+			boundary.emplace(key, triangle);
+		}
+	}
+
+	if (boundary.empty())
+	{
+		return {};
+	}
+
+	PackedInt32Array indices;
+
+	for (const auto& entry : boundary)
+	{
+		for (int32_t index : entry.second)
+		{
+			indices.push_back(index);
+		}
+	}
+
+	Array arrays;
+	arrays.resize(Mesh::ARRAY_MAX);
+	arrays[Mesh::ARRAY_VERTEX] = points;
+	arrays[Mesh::ARRAY_INDEX] = indices;
+	Ref<ArrayMesh> mesh;
+	mesh.instantiate();
+	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+
+	return mesh;
 }
 
 Ref<Mesh> mesh_from_collision_shape(const Ref<Shape3D>& shape)
@@ -107,25 +199,7 @@ Ref<Mesh> mesh_from_collision_shape(const Ref<Shape3D>& shape)
 
 	if (ConvexPolygonShape3D* convex = Object::cast_to<ConvexPolygonShape3D>(shape.ptr()))
 	{
-		Ref<Mesh> debug_mesh = convex->get_debug_mesh();
-		if (debug_mesh.is_null())
-		{
-			return Ref<Mesh>();
-		}
-
-		PackedVector3Array faces = debug_mesh->get_faces();
-		if (faces.is_empty() || faces.size() % 3 != 0)
-		{
-			return Ref<Mesh>();
-		}
-
-		Ref<ArrayMesh> mesh;
-		mesh.instantiate();
-		Array arrays;
-		arrays.resize(Mesh::ArrayType::ARRAY_MAX);
-		arrays[Mesh::ArrayType::ARRAY_VERTEX] = faces;
-		mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-		return mesh;
+		return mesh_from_convex_points(convex->get_points());
 	}
 
 	return Ref<Mesh>();
@@ -154,9 +228,11 @@ bool append_mesh_surface(const Ref<Mesh>& mesh, int surface_index, Mesh::Primiti
 
 	PackedInt32Array indices;
 	bool indexed = false;
+
 	if (surface_arrays.size() > Mesh::ARRAY_INDEX)
 	{
 		Variant index_array = surface_arrays[Mesh::ARRAY_INDEX];
+
 		if (index_array.get_type() == Variant::PACKED_INT32_ARRAY)
 		{
 			indices = index_array;
@@ -169,6 +245,7 @@ bool append_mesh_surface(const Ref<Mesh>& mesh, int surface_index, Mesh::Primiti
 	}
 
 	int64_t element_count = indexed ? indices.size() : vertices.size();
+
 	if (primitive_type == Mesh::PRIMITIVE_TRIANGLES && (element_count < 3 || element_count % 3 != 0))
 	{
 		return false;
@@ -196,6 +273,7 @@ bool append_mesh_surface(const Ref<Mesh>& mesh, int surface_index, Mesh::Primiti
 	}
 
 	int64_t vertex_offset = out.vertices.size();
+
 	if (!vertex_indices_fit(vertex_offset, vertices.size()))
 	{
 		return false;
@@ -207,13 +285,16 @@ bool append_mesh_surface(const Ref<Mesh>& mesh, int surface_index, Mesh::Primiti
 	}
 
 	int64_t triangle_count = primitive_type == Mesh::PRIMITIVE_TRIANGLES ? element_count / 3 : element_count - 2;
+	const bool mirrored = transform.basis.determinant() < 0;
+
 	for (int64_t triangle_index = 0; triangle_index < triangle_count; ++triangle_index)
 	{
 		int64_t element_index = primitive_type == Mesh::PRIMITIVE_TRIANGLES ? triangle_index * 3 : triangle_index;
 		int64_t point0 = indexed ? indices[element_index] : element_index;
 		int64_t point1 = indexed ? indices[element_index + 1] : element_index + 1;
 		int64_t point2 = indexed ? indices[element_index + 2] : element_index + 2;
-		if (primitive_type == Mesh::PRIMITIVE_TRIANGLE_STRIP && triangle_index % 2 != 0)
+
+		if (mirrored != (primitive_type == Mesh::PRIMITIVE_TRIANGLE_STRIP && triangle_index % 2 != 0))
 		{
 			std::swap(point0, point1);
 		}
@@ -231,10 +312,12 @@ bool collect_volume_faces(AkAcousticVolume* volume, AkGeometryFaceGroups& out)
 {
 	out.names = volume->get_face_names();
 	std::array<AkAcousticVolumeFace, 6> faces = volume->get_faces();
+
 	for (int face_index = 0; face_index < static_cast<int>(faces.size()); ++face_index)
 	{
 		const PackedVector3Array& face_vertices = faces[face_index].vertices;
 		int64_t vertex_offset = out.vertices.size();
+
 		if (!vertex_indices_fit(vertex_offset, face_vertices.size()))
 		{
 			return false;
@@ -260,6 +343,7 @@ bool collect_volume_faces(AkAcousticVolume* volume, AkGeometryFaceGroups& out)
 bool collect_mesh_surfaces(MeshInstance3D* mesh_instance, AkGeometryFaceGroups& out, bool p_report_errors)
 {
 	Ref<Mesh> mesh = mesh_instance->get_mesh();
+
 	if (mesh.is_null())
 	{
 		return false;
@@ -271,9 +355,11 @@ bool collect_mesh_surfaces(MeshInstance3D* mesh_instance, AkGeometryFaceGroups& 
 	}
 
 	Transform3D transform;
+
 	for (int surface_index = 0; surface_index < mesh->get_surface_count(); ++surface_index)
 	{
 		Mesh::PrimitiveType primitive_type;
+
 		if (ArrayMesh* array_mesh = Object::cast_to<ArrayMesh>(mesh.ptr()))
 		{
 			primitive_type = array_mesh->surface_get_primitive_type(surface_index);
@@ -306,6 +392,7 @@ bool collect_mesh_surfaces(MeshInstance3D* mesh_instance, AkGeometryFaceGroups& 
 	if (!out.valid())
 	{
 		PackedVector3Array faces = mesh->get_faces();
+
 		if (!faces.is_empty() && faces.size() % 3 == 0)
 		{
 			out.names.clear();
@@ -313,6 +400,7 @@ bool collect_mesh_surfaces(MeshInstance3D* mesh_instance, AkGeometryFaceGroups& 
 			out.vertices = faces;
 			out.triangles.resize(faces.size());
 			out.triangle_groups.resize(faces.size() / 3);
+
 			for (int i = 0; i < faces.size(); ++i)
 			{
 				out.triangles[i] = i;
@@ -336,52 +424,59 @@ bool collect_mesh_surfaces(MeshInstance3D* mesh_instance, AkGeometryFaceGroups& 
 	return true;
 }
 
+void append_collision_shape(CollisionShape3D* collision_shape, const Transform3D& transform, AkGeometryFaceGroups& out,
+		bool p_report_errors)
+{
+	const int group_index = out.names.size();
+	String group_name = collision_shape->get_name();
+
+	if (group_name.is_empty())
+	{
+		group_name = String("Collision Shape ") + itos(group_index + 1);
+	}
+
+	out.names.push_back(group_name);
+
+	if (collision_shape->is_disabled())
+	{
+		return;
+	}
+
+	Ref<Shape3D> shape = collision_shape->get_shape();
+
+	if (shape.is_valid())
+	{
+		Ref<Mesh> mesh = mesh_from_collision_shape(shape);
+		const int64_t triangle_count_before = out.triangles.size();
+		if (mesh.is_valid())
+		{
+			for (int surface_index = 0; surface_index < mesh->get_surface_count(); ++surface_index)
+			{
+				append_mesh_surface(mesh, surface_index, Mesh::PRIMITIVE_TRIANGLES, transform, group_index, out);
+			}
+		}
+
+		if (p_report_errors && out.triangles.size() == triangle_count_before)
+		{
+			WwiseLogger::warning_format("AkGeometry could not read usable shape data from CollisionShape3D '%s'.",
+					collision_shape->get_path());
+		}
+	}
+	else if (p_report_errors)
+	{
+		WwiseLogger::warning_format(
+				"AkGeometry found no shape resource on CollisionShape3D '%s'.", collision_shape->get_path());
+	}
+}
+
 bool collect_collision_shapes(CollisionObject3D* collision_object, AkGeometryFaceGroups& out, bool p_report_errors)
 {
-	int group_index = 0;
-	for (int child_index = 0; child_index < collision_object->get_child_count(); ++child_index)
+	for (int i = 0; i < collision_object->get_child_count(); ++i)
 	{
-		CollisionShape3D* collision_shape = Object::cast_to<CollisionShape3D>(collision_object->get_child(child_index));
-		if (!collision_shape)
+		if (auto* shape = Object::cast_to<CollisionShape3D>(collision_object->get_child(i)))
 		{
-			continue;
+			append_collision_shape(shape, shape->get_transform(), out, p_report_errors);
 		}
-
-		String group_name = collision_shape->get_name();
-		if (group_name.is_empty())
-		{
-			group_name = String("Collision Shape ") + itos(group_index + 1);
-		}
-
-		out.names.push_back(group_name);
-
-		Ref<Shape3D> shape = collision_shape->get_shape();
-		if (!collision_shape->is_disabled() && shape.is_valid())
-		{
-			Ref<Mesh> mesh = mesh_from_collision_shape(shape);
-			int64_t triangle_count_before = out.triangles.size();
-			if (mesh.is_valid())
-			{
-				for (int surface_index = 0; surface_index < mesh->get_surface_count(); ++surface_index)
-				{
-					append_mesh_surface(mesh, surface_index, Mesh::PRIMITIVE_TRIANGLES,
-							collision_shape->get_transform(), group_index, out);
-				}
-			}
-
-			if (p_report_errors && (!mesh.is_valid() || out.triangles.size() == triangle_count_before))
-			{
-				WwiseLogger::warning_format("AkGeometry could not read usable shape data from CollisionShape3D '%s'.",
-						collision_shape->get_path());
-			}
-		}
-		else if (p_report_errors && !collision_shape->is_disabled())
-		{
-			WwiseLogger::warning_format(
-					"AkGeometry found no shape resource on CollisionShape3D '%s'.", collision_shape->get_path());
-		}
-
-		++group_index;
 	}
 
 	return out.valid();
@@ -426,6 +521,7 @@ PackedStringArray get_face_group_names(Node* parent)
 bool collect_face_groups(Node* parent, AkGeometryFaceGroups& out, bool p_report_errors)
 {
 	out = AkGeometryFaceGroups();
+
 	if (AkAcousticVolume* volume = Object::cast_to<AkAcousticVolume>(parent))
 	{
 		return collect_volume_faces(volume, out);
@@ -439,6 +535,12 @@ bool collect_face_groups(Node* parent, AkGeometryFaceGroups& out, bool p_report_
 	if (CollisionObject3D* collision_object = Object::cast_to<CollisionObject3D>(parent))
 	{
 		return collect_collision_shapes(collision_object, out, p_report_errors);
+	}
+
+	if (auto* shape = Object::cast_to<CollisionShape3D>(parent))
+	{
+		append_collision_shape(shape, Transform3D(), out, p_report_errors);
+		return out.valid();
 	}
 
 	return false;

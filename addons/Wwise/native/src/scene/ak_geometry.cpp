@@ -11,6 +11,7 @@
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/core/object.hpp>
+#include <limits>
 
 void AkGeometry::_bind_methods()
 {
@@ -34,6 +35,8 @@ void AkGeometry::_bind_methods()
 	ClassDB::bind_method(
 			D_METHOD("get_use_for_reflections_and_diffraction"), &AkGeometry::get_use_for_reflections_and_diffraction);
 	ClassDB::bind_method(D_METHOD("_on_geometry_source_changed"), &AkGeometry::_on_geometry_source_changed);
+	ADD_SIGNAL(MethodInfo("_acoustic_source_changed"));
+	ADD_SIGNAL(MethodInfo("_acoustic_geometry_refreshed"));
 #if defined(TOOLS_ENABLED)
 	ClassDB::bind_method(D_METHOD("_flush_editor_wwise_refresh"), &AkGeometry::_flush_editor_wwise_refresh);
 #endif
@@ -70,7 +73,7 @@ void AkGeometry::_notification(int p_what)
 {
 	switch (p_what)
 	{
-		case NOTIFICATION_READY:
+		case NOTIFICATION_POST_ENTER_TREE:
 		{
 			ensure_face_surfaces();
 			connect_geometry_sources();
@@ -87,10 +90,11 @@ void AkGeometry::_notification(int p_what)
 				break;
 			}
 #endif
-			set_notify_transform(!is_static);
+			update_acoustic_transform_notifications();
 			sync_wwise_geometry();
 			break;
 		}
+
 		case NOTIFICATION_EXIT_TREE:
 		{
 #if defined(TOOLS_ENABLED)
@@ -108,6 +112,7 @@ void AkGeometry::_notification(int p_what)
 				else if (is_wwise_geometry_set)
 				{
 					is_wwise_geometry_set = false;
+					is_wwise_geometry_instance_set = false;
 				}
 
 				break;
@@ -116,8 +121,10 @@ void AkGeometry::_notification(int p_what)
 			remove_wwise_geometry();
 			break;
 		}
+
 		case NOTIFICATION_TRANSFORM_CHANGED:
 		{
+			emit_signal("_acoustic_source_changed");
 #if defined(TOOLS_ENABLED)
 			if (OS::get_singleton()->has_feature("editor"))
 			{
@@ -144,11 +151,17 @@ void AkGeometry::_notification(int p_what)
 			}
 #endif
 			Node3D* parent_3d = Object::cast_to<Node3D>(get_parent());
-			if (parent_3d && is_wwise_geometry_set)
+			if (!is_static && parent_3d && is_wwise_geometry_set)
 			{
 				call_wwise_set_geometry_instance(parent_3d->get_global_transform());
 			}
 
+			break;
+		}
+
+		case NOTIFICATION_PATH_RENAMED:
+		{
+			emit_signal("_acoustic_source_changed");
 			break;
 		}
 
@@ -167,6 +180,7 @@ void AkGeometry::_notification(int p_what)
 			if (OS::get_singleton()->has_feature("editor") && !Wwise::get_singleton()->is_initialized())
 			{
 				is_wwise_geometry_set = false;
+				is_wwise_geometry_instance_set = false;
 			}
 			else
 			{
@@ -181,50 +195,60 @@ void AkGeometry::_notification(int p_what)
 	}
 }
 
-bool AkGeometry::sync_wwise_geometry()
+AkGeometry::SyncResult AkGeometry::sync_wwise_geometry()
 {
 	Wwise* soundengine = Wwise::get_singleton();
 	if (!soundengine || !soundengine->is_initialized())
 	{
 		is_wwise_geometry_set = false;
-		return false;
+		is_wwise_geometry_instance_set = false;
+		return SyncResult::RETRY;
 	}
 
 	Node* parent_node = get_parent();
 	if (!parent_node)
 	{
 		WwiseLogger::error_format("AkGeometry '%s' has no parent.", get_path());
-		return false;
+		return SyncResult::WAIT_FOR_CHANGE;
 	}
 
 	Node3D* parent_3d = Object::cast_to<Node3D>(parent_node);
 	if (!parent_3d)
 	{
 		WwiseLogger::error_format("AkGeometry '%s' parent must be a Node3D.", get_path());
-		return false;
+		return SyncResult::WAIT_FOR_CHANGE;
 	}
 
 	AkGeometryFaceGroups source;
 	if (!collect_face_groups(parent_node, source))
 	{
 		remove_wwise_geometry();
-		return false;
+		return SyncResult::WAIT_FOR_CHANGE;
 	}
 
 	PackedVector3Array vertices{};
 	PackedInt32Array triangles{};
 	PackedInt32Array triangle_surface_indices{};
+
 	if (!to_wwise_arrays(source, vertices, triangles, triangle_surface_indices))
 	{
 		remove_wwise_geometry();
-		return false;
+		return SyncResult::WAIT_FOR_CHANGE;
+	}
+
+	if (vertices.size() > static_cast<int64_t>(std::numeric_limits<AkVertIdx>::max()) ||
+			triangles.size() / 3 > static_cast<int64_t>(std::numeric_limits<AkTriIdx>::max()) ||
+			source.names.size() > static_cast<int64_t>(std::numeric_limits<AkSurfIdx>::max()))
+	{
+		WwiseLogger::error_format("AkGeometry '%s' exceeds Wwise's geometry limits.", get_path());
+		remove_wwise_geometry();
+		return is_wwise_geometry_set ? SyncResult::RETRY : SyncResult::WAIT_FOR_CHANGE;
 	}
 
 	bool set_ok = call_wwise_set_geometry(vertices, triangles, triangle_surface_indices, source.names);
 	if (!set_ok)
 	{
-		call_wwise_remove_geometry_instance();
-		return false;
+		return SyncResult::RETRY;
 	}
 
 	bool instance_ok = call_wwise_set_geometry_instance(parent_3d->get_global_transform());
@@ -236,7 +260,7 @@ bool AkGeometry::sync_wwise_geometry()
 #endif
 	}
 
-	return instance_ok;
+	return instance_ok ? SyncResult::SUCCESS : SyncResult::RETRY;
 }
 
 bool AkGeometry::call_wwise_set_geometry(const PackedVector3Array& p_vertices, const PackedInt32Array& p_triangles,
@@ -255,7 +279,7 @@ bool AkGeometry::call_wwise_set_geometry(const PackedVector3Array& p_vertices, c
 			reflectors_enabled ? enable_diffraction : false,
 			reflectors_enabled ? enable_diffraction_on_boundary_edges : false);
 
-	is_wwise_geometry_set = result;
+	is_wwise_geometry_set = is_wwise_geometry_set || result;
 
 	if (!result)
 	{
@@ -278,6 +302,7 @@ bool AkGeometry::call_wwise_set_geometry_instance(const Transform3D& p_transform
 
 	bool result = soundengine->set_geometry_instance(
 			this, p_transform, use_for_reflect_diffract, is_solid, bypass_portal_subtraction, geometry_instance_object);
+	is_wwise_geometry_instance_set = is_wwise_geometry_instance_set || result;
 
 	if (!result)
 	{
@@ -285,25 +310,6 @@ bool AkGeometry::call_wwise_set_geometry_instance(const Transform3D& p_transform
 	}
 
 	return result;
-}
-
-void AkGeometry::call_wwise_remove_geometry_instance()
-{
-	if (!geometry_instance_object)
-	{
-		return;
-	}
-
-	Wwise* soundengine = Wwise::get_singleton();
-	if (!soundengine || !soundengine->is_initialized())
-	{
-		return;
-	}
-
-	if (!soundengine->remove_geometry_instance(geometry_instance_object))
-	{
-		WwiseLogger::error_format("AkGeometry '%s' failed to remove Wwise geometry instance.", get_name());
-	}
 }
 
 void AkGeometry::call_wwise_remove_geometry_set()
@@ -317,12 +323,14 @@ void AkGeometry::call_wwise_remove_geometry_set()
 	if (!soundengine || !soundengine->is_initialized())
 	{
 		is_wwise_geometry_set = false;
+		is_wwise_geometry_instance_set = false;
 		return;
 	}
 
 	if (soundengine->remove_geometry(this))
 	{
 		is_wwise_geometry_set = false;
+		is_wwise_geometry_instance_set = false;
 	}
 	else
 	{
@@ -335,7 +343,6 @@ void AkGeometry::remove_wwise_geometry()
 #if defined(TOOLS_ENABLED)
 	has_synced_transform = false;
 #endif
-	call_wwise_remove_geometry_instance();
 	call_wwise_remove_geometry_set();
 }
 
@@ -375,7 +382,7 @@ void AkGeometry::_flush_editor_wwise_refresh()
 		return;
 	}
 
-	sync_wwise_geometry();
+	refresh_wwise_geometry();
 }
 
 #endif
@@ -388,10 +395,12 @@ PackedStringArray AkGeometry::_get_configuration_warnings() const
 	AkAcousticVolume* volume_parent = Object::cast_to<AkAcousticVolume>(parent_node);
 	MeshInstance3D* mesh_parent = Object::cast_to<MeshInstance3D>(parent_node);
 	CollisionObject3D* collision_object_parent = Object::cast_to<CollisionObject3D>(parent_node);
+	CollisionShape3D* collision_shape_parent = Object::cast_to<CollisionShape3D>(parent_node);
 
-	if (!volume_parent && !mesh_parent && !collision_object_parent)
+	if (!volume_parent && !mesh_parent && !collision_object_parent && !collision_shape_parent)
 	{
-		result.push_back("AkGeometry must be a child of AkAcousticVolume, MeshInstance3D, or CollisionObject3D.");
+		result.push_back("AkGeometry must be a child of AkAcousticVolume, MeshInstance3D, CollisionShape3D, or "
+						 "CollisionObject3D.");
 	}
 
 	PackedStringArray group_names = get_face_group_names(parent_node);
@@ -402,7 +411,7 @@ PackedStringArray AkGeometry::_get_configuration_warnings() const
 				" extra surface entries; Wwise ignores them while their face groups are absent.");
 	}
 
-	if (mesh_parent || collision_object_parent || volume_parent)
+	if (mesh_parent || collision_object_parent || collision_shape_parent || volume_parent)
 	{
 		AkGeometryFaceGroups groups;
 		if (!collect_face_groups(parent_node, groups, false))
@@ -465,7 +474,16 @@ AkGeometry::~AkGeometry()
 void AkGeometry::set_is_static(bool p_is_static)
 {
 	is_static = p_is_static;
-	set_notify_transform(!is_static);
+	update_acoustic_transform_notifications();
+}
+
+void AkGeometry::update_acoustic_transform_notifications()
+{
+	set_notify_transform(!is_static || !get_signal_connection_list("_acoustic_source_changed").is_empty()
+#if defined(TOOLS_ENABLED)
+			|| (OS::get_singleton()->has_feature("editor") && Wwise::get_singleton()->is_initialized())
+#endif
+	);
 }
 
 bool AkGeometry::get_is_static() const { return is_static; }
@@ -616,7 +634,12 @@ void AkGeometry::set_use_for_reflections_and_diffraction(bool p_enabled)
 
 bool AkGeometry::get_use_for_reflections_and_diffraction() const { return use_for_reflections_and_diffraction; }
 
-bool AkGeometry::register_wwise_geometry() { return sync_wwise_geometry(); }
+AkGeometry::SyncResult AkGeometry::register_wwise_geometry() { return sync_wwise_geometry(); }
+
+const Object* AkGeometry::get_registered_geometry_instance() const
+{
+	return is_wwise_geometry_instance_set ? geometry_instance_object : nullptr;
+}
 
 void AkGeometry::connect_geometry_sources()
 {
@@ -666,6 +689,10 @@ void AkGeometry::connect_geometry_sources()
 				connect_node_signal(collision_shape, "renamed", callback);
 			}
 		}
+	}
+	else if (auto* collision_shape = Object::cast_to<CollisionShape3D>(parent))
+	{
+		connect_resource(collision_shape->get_shape());
 	}
 
 	if (MeshInstance3D* mesh_instance = Object::cast_to<MeshInstance3D>(parent))
@@ -753,5 +780,13 @@ void AkGeometry::refresh_geometry()
 	}
 #endif
 
-	sync_wwise_geometry();
+	refresh_wwise_geometry();
+}
+
+void AkGeometry::refresh_wwise_geometry()
+{
+	if (sync_wwise_geometry() == SyncResult::SUCCESS)
+	{
+		emit_signal("_acoustic_geometry_refreshed");
+	}
 }

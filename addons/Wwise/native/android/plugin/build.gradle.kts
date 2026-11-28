@@ -109,8 +109,6 @@ android {
         ndk {
             abiFilters.add("arm64-v8a")
             abiFilters.add("armeabi-v7a")
-
-            ndkVersion = "26.1.10909125"
         }
 
         manifestPlaceholders["godotPluginName"] = pluginName
@@ -132,7 +130,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    ndkVersion = "23.2.8568313"
+    ndkVersion = "27.3.13750724"
     buildToolsVersion = "33.0.2"
 }
 
