@@ -1,4 +1,7 @@
 #include "ak_room.h"
+#include "ak_acoustic_volume.h"
+#include "ak_geometry.h"
+#include <godot_cpp/classes/engine.hpp>
 
 void AkRoom::_bind_methods()
 {
@@ -59,10 +62,6 @@ void AkRoom::_bind_methods()
 PackedStringArray AkRoom::_get_configuration_warnings() const
 {
 	PackedStringArray warnings;
-	if (aux_bus.is_null())
-	{
-		warnings.push_back("Assign an AuxBus to register this AkRoom with Wwise.");
-	}
 
 	if (!enable_reverb_zone)
 	{
@@ -100,20 +99,24 @@ PackedStringArray AkRoom::_get_configuration_warnings() const
 
 void AkRoom::_ready()
 {
-	RETURN_IF_EDITOR;
-
-	if (aux_bus.is_null())
+	if (Engine::get_singleton()->is_editor_hint())
 	{
-		WwiseLogger::warning_format("Trying to set a Room, but the AuxBus property in the "
-									"AkRoom node: %s is not set (null).",
-				get_name());
 		return;
 	}
 
 	AkGeometry* geometry_node{ nullptr };
-	if (!associated_geometry.is_empty())
+	if (AkAcousticVolume* volume = Object::cast_to<AkAcousticVolume>(get_parent()))
 	{
-		geometry_node = get_node<AkGeometry>(associated_geometry);
+		geometry_node = volume->get_geometry_child();
+	}
+	else if (!associated_geometry.is_empty())
+	{
+		geometry_node = Object::cast_to<AkGeometry>(get_node_or_null(associated_geometry));
+	}
+
+	if (geometry_node && !geometry_node->register_wwise_geometry())
+	{
+		geometry_node = nullptr;
 	}
 
 	Transform3D normalized_transform = get_global_transform().orthonormalized();
@@ -122,27 +125,25 @@ void AkRoom::_ready()
 
 	if (soundengine)
 	{
-		if (aux_bus.is_valid())
+		const unsigned int reverb_aux_bus_id = aux_bus.is_valid() ? aux_bus->get_id() : AK_INVALID_AUX_ID;
+		room_registered = soundengine->set_room(this, reverb_aux_bus_id, reverb_level, transmission_loss,
+				normalized_transform.get_basis().get_column(2), normalized_transform.get_basis().get_column(1),
+				room_tone_event.is_valid() || keep_registered,
+				geometry_node != nullptr ? geometry_node->geometry_instance_object : nullptr, aux_send_level_to_self,
+				room_priority);
+
+		if (room_registered)
 		{
-			room_registered = soundengine->set_room(this, aux_bus->get_id(), reverb_level, transmission_loss,
-					normalized_transform.get_basis().get_column(2), normalized_transform.get_basis().get_column(1),
-					room_tone_event.is_valid() || keep_registered,
-					geometry_node != nullptr ? geometry_node->geometry_instance_object : nullptr,
-					aux_send_level_to_self, room_priority);
-
-			if (room_registered)
+			if (room_tone_event.is_valid())
 			{
-				if (room_tone_event.is_valid())
-				{
-					room_tone_event->post(this);
-				}
+				room_tone_event->post(this);
+			}
 
-				if (enable_reverb_zone)
-				{
-					validate_reverb_zone_properties();
-					AkRoom* parent_room_node = get_parent_room_node();
-					soundengine->set_reverb_zone(this, parent_room_node, transition_region_width);
-				}
+			if (enable_reverb_zone)
+			{
+				validate_reverb_zone_properties();
+				AkRoom* parent_room_node = get_parent_room_node();
+				soundengine->set_reverb_zone(this, parent_room_node, transition_region_width);
 			}
 		}
 	}
@@ -150,7 +151,10 @@ void AkRoom::_ready()
 
 void AkRoom::_exit_tree()
 {
-	RETURN_IF_EDITOR;
+	if (Engine::get_singleton()->is_editor_hint())
+	{
+		return;
+	}
 
 	Wwise* soundengine = Wwise::get_singleton();
 
@@ -327,8 +331,10 @@ bool AkRoom::is_a_parent_of(const AkRoom* p_room) const
 		{
 			return true;
 		}
+
 		visited.insert(room_id);
 		p_room = p_room->get_parent_room_node();
+
 		if (p_room && get_instance_id() == p_room->get_instance_id())
 		{
 			return true;

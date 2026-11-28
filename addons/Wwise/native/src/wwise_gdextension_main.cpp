@@ -6,6 +6,7 @@
 
 #include "core/ak_midi_post.h"
 #include "core/ak_utils.cpp"
+#include "core/types/wwise_acoustic_surface.cpp"
 #include "core/types/wwise_acoustic_texture.h"
 #include "core/types/wwise_aux_bus.cpp"
 #include "core/types/wwise_bank.cpp"
@@ -35,6 +36,7 @@
 #include "scene/ak_game_obj_2d.h"
 #include "scene/ak_game_obj_3d.h"
 #include "scene/ak_geometry.cpp"
+#include "scene/ak_geometry_source.cpp"
 #include "scene/ak_listener.cpp"
 #include "scene/ak_portal.cpp"
 #include "scene/ak_room.cpp"
@@ -48,13 +50,16 @@
 #include "editor/ak_wwise_tree.cpp"
 #include "editor/ak_wwise_tree_data_source.cpp"
 #include "editor/ak_wwise_tree_item.cpp"
+#include "editor/plugins/ak_acoustic_volume_gizmo_plugin.cpp"
 #include "editor/plugins/ak_android_export_plugin.cpp"
 #include "editor/plugins/ak_editor_export_plugin.cpp"
 #include "editor/plugins/ak_editor_plugin.cpp"
 #include "editor/plugins/ak_event_3d_gizmo_plugin.cpp"
+#include "editor/plugins/ak_geometry_inspector_plugin.cpp"
 #include "editor/plugins/ak_wwise_editor_inspector_plugin.cpp"
 #include "editor/plugins/wwise_browser.cpp"
 #include "editor/plugins/wwise_project_info.cpp"
+#include "editor/properties/ak_geometry_surfaces_editor_property.cpp"
 #include "editor/properties/ak_wwise_editor_property.cpp"
 #include "editor/properties/ak_wwise_editor_property_acoustic_texture.cpp"
 #include "editor/properties/ak_wwise_editor_property_aux_bus.cpp"
@@ -112,6 +117,7 @@ void register_wwise_types(ModuleInitializationLevel p_level)
 		ClassDB::register_class<WwiseEvent>();
 		ClassDB::register_class<WwiseBank>();
 		ClassDB::register_class<WwiseAcousticTexture>();
+		ClassDB::register_class<WwiseAcousticSurface>();
 		ClassDB::register_class<WwiseState>();
 		ClassDB::register_class<WwiseStateGroup>();
 		ClassDB::register_class<WwiseSwitch>();
@@ -155,6 +161,8 @@ void register_wwise_types(ModuleInitializationLevel p_level)
 #if defined(TOOLS_ENABLED)
 		ClassDB::register_abstract_class<AkWwiseEditorProperty>();
 		ClassDB::register_class<AkWwiseEditorInspectorPlugin>();
+		ClassDB::register_class<AkGeometryInspectorPlugin>();
+		ClassDB::register_class<AkGeometrySurfacesEditorProperty>();
 		ClassDB::register_class<AkWwiseEditorPropertyEvent>();
 		ClassDB::register_class<AkWwiseEditorPropertyBank>();
 		ClassDB::register_class<AkWwiseEditorPropertyAcousticTexture>();
@@ -170,6 +178,7 @@ void register_wwise_types(ModuleInitializationLevel p_level)
 		ClassDB::register_class<AkWwiseInspectorPicker>();
 
 		ClassDB::register_class<AkEvent3DGizmoPlugin>();
+		ClassDB::register_class<AkAcousticVolumeGizmoPlugin>();
 		ClassDB::register_class<AkEditorExportPlugin>();
 		ClassDB::register_class<AkAndroidExportPlugin>();
 		ClassDB::register_class<WwiseBaseInformation>();
