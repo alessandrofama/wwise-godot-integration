@@ -1,28 +1,15 @@
 #pragma once
 
-#include "core/types/wwise_acoustic_texture.h"
-#include "core/utils.h"
-#include "core/wwise_gdextension.h"
-#include <godot_cpp/classes/array_mesh.hpp>
-#include <godot_cpp/classes/box_mesh.hpp>
-#include <godot_cpp/classes/box_shape3d.hpp>
-#include <godot_cpp/classes/capsule_mesh.hpp>
-#include <godot_cpp/classes/capsule_shape3d.hpp>
-#include <godot_cpp/classes/collision_shape3d.hpp>
-#include <godot_cpp/classes/concave_polygon_shape3d.hpp>
-#include <godot_cpp/classes/cylinder_mesh.hpp>
-#include <godot_cpp/classes/cylinder_shape3d.hpp>
-#include <godot_cpp/classes/mesh_data_tool.hpp>
-#include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
-#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/classes/resource.hpp>
-#include <godot_cpp/classes/sphere_mesh.hpp>
-#include <godot_cpp/classes/sphere_shape3d.hpp>
-#include <godot_cpp/variant/aabb.hpp>
-#include <godot_cpp/variant/node_path.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <utility>
+#include <vector>
 
 using namespace godot;
+
+class AkAcousticVolume;
 
 class AkGeometry : public Node3D
 {
@@ -31,6 +18,9 @@ class AkGeometry : public Node3D
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
+	void _validate_property(PropertyInfo& p_property) const;
+	bool _property_can_revert(const StringName& p_name) const;
+	bool _property_get_revert(const StringName& p_name, Variant& r_property) const;
 
 private:
 	bool is_static{ true };
@@ -38,23 +28,36 @@ private:
 	bool enable_diffraction_on_boundary_edges{};
 	bool bypass_portal_subtraction{};
 	bool is_solid{};
-	Ref<WwiseAcousticTexture> acoustic_texture;
-	float transmission_loss_value{ 1.0f };
+	Array surfaces;
+	bool use_for_reflections_and_diffraction{ true };
+	std::vector<Ref<Resource>> connected_sources;
+	std::vector<std::pair<uint64_t, StringName>> connected_node_signals;
+	uint64_t connected_parent_id{};
 
 	bool is_wwise_geometry_set{ false };
 
+#if defined(TOOLS_ENABLED)
+	bool wwise_refresh_pending = false;
+	bool has_synced_transform = false;
+	Transform3D last_synced_global_transform;
+#endif
+
 	bool sync_wwise_geometry();
-	bool prepare_geometry_data(Node* parent_node, PackedVector3Array& out_vertices, PackedInt32Array& out_triangles);
-	bool prepare_geometry_from_mesh(
-			MeshInstance3D* mesh_parent, PackedVector3Array& out_vertices, PackedInt32Array& out_triangles);
-	bool prepare_geometry_from_collision_object(CollisionObject3D* collision_object_parent,
-			PackedVector3Array& out_vertices, PackedInt32Array& out_triangles);
-	bool call_wwise_set_geometry(const PackedVector3Array& p_vertices, const PackedInt32Array& p_triangles);
+	bool call_wwise_set_geometry(const PackedVector3Array& p_vertices, const PackedInt32Array& p_triangles,
+			const PackedInt32Array& p_triangle_surface_indices, const PackedStringArray& p_surface_names);
 	bool call_wwise_set_geometry_instance(const Transform3D& p_transform);
+	void connect_geometry_sources();
+	void disconnect_geometry_sources();
+	void _on_geometry_source_changed();
+	void refresh_geometry();
 	void call_wwise_remove_geometry_instance();
 	void call_wwise_remove_geometry_set();
 	void remove_wwise_geometry();
-	Ref<MeshDataTool> create_mesh_data_tool(const Ref<Mesh>& mesh);
+
+#if defined(TOOLS_ENABLED)
+	void queue_editor_wwise_refresh();
+	void _flush_editor_wwise_refresh();
+#endif
 
 public:
 	Object* geometry_instance_object{ nullptr };
@@ -79,9 +82,12 @@ public:
 	void set_is_solid(bool p_is_solid);
 	bool get_is_solid() const;
 
-	void set_acoustic_texture(const Ref<WwiseAcousticTexture>& p_acoustic_texture);
-	Ref<WwiseAcousticTexture> get_acoustic_texture() const;
+	AkAcousticVolume* get_volume_parent() const;
 
-	void set_transmission_loss_value(float p_transmission_loss_value);
-	float get_transmission_loss_value() const;
+	void set_surfaces(const Array& p_surfaces);
+	Array get_surfaces() const;
+	void ensure_face_surfaces();
+	void set_use_for_reflections_and_diffraction(bool p_enabled);
+	bool get_use_for_reflections_and_diffraction() const;
+	bool register_wwise_geometry();
 };

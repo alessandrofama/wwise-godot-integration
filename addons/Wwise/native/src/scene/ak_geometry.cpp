@@ -1,4 +1,16 @@
 #include "ak_geometry.h"
+#include "ak_acoustic_volume.h"
+#include "core/types/wwise_acoustic_surface.h"
+#include "core/wwise_gdextension.h"
+#include "core/wwise_logger.h"
+#include "scene/ak_geometry_source.h"
+#include <godot_cpp/classes/collision_object3d.hpp>
+#include <godot_cpp/classes/collision_shape3d.hpp>
+#include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/core/math.hpp>
+#include <godot_cpp/core/object.hpp>
 
 void AkGeometry::_bind_methods()
 {
@@ -15,13 +27,20 @@ void AkGeometry::_bind_methods()
 	ClassDB::bind_method(
 			D_METHOD("set_bypass_portal_subtraction", "bypass"), &AkGeometry::set_bypass_portal_subtraction);
 	ClassDB::bind_method(D_METHOD("get_bypass_portal_subtraction"), &AkGeometry::get_bypass_portal_subtraction);
-	ClassDB::bind_method(D_METHOD("set_acoustic_texture", "acoustic_texture"), &AkGeometry::set_acoustic_texture);
-	ClassDB::bind_method(D_METHOD("get_acoustic_texture"), &AkGeometry::get_acoustic_texture);
-	ClassDB::bind_method(D_METHOD("set_transmission_loss_value", "transmission_loss_value"),
-			&AkGeometry::set_transmission_loss_value);
-	ClassDB::bind_method(D_METHOD("get_transmission_loss_value"), &AkGeometry::get_transmission_loss_value);
+	ClassDB::bind_method(D_METHOD("set_surfaces", "surfaces"), &AkGeometry::set_surfaces);
+	ClassDB::bind_method(D_METHOD("get_surfaces"), &AkGeometry::get_surfaces);
+	ClassDB::bind_method(D_METHOD("set_use_for_reflections_and_diffraction", "enabled"),
+			&AkGeometry::set_use_for_reflections_and_diffraction);
+	ClassDB::bind_method(
+			D_METHOD("get_use_for_reflections_and_diffraction"), &AkGeometry::get_use_for_reflections_and_diffraction);
+	ClassDB::bind_method(D_METHOD("_on_geometry_source_changed"), &AkGeometry::_on_geometry_source_changed);
+#if defined(TOOLS_ENABLED)
+	ClassDB::bind_method(D_METHOD("_flush_editor_wwise_refresh"), &AkGeometry::_flush_editor_wwise_refresh);
+#endif
 
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "is_static", PROPERTY_HINT_NONE), "set_is_static", "get_is_static");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "use_for_reflections_and_diffraction"),
+			"set_use_for_reflections_and_diffraction", "get_use_for_reflections_and_diffraction");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enable_diffraction", PROPERTY_HINT_NONE), "set_enable_diffraction",
 			"get_enable_diffraction");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enable_diffraction_on_boundary_edges", PROPERTY_HINT_NONE),
@@ -29,33 +48,134 @@ void AkGeometry::_bind_methods()
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "is_solid"), "set_is_solid", "get_is_solid");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "bypass_portal_subtraction"), "set_bypass_portal_subtraction",
 			"get_bypass_portal_subtraction");
-	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "acoustic_texture", PROPERTY_HINT_RESOURCE_TYPE, "WwiseAcousticTexture"),
-			"set_acoustic_texture", "get_acoustic_texture");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "transmission_loss_value", PROPERTY_HINT_NONE),
-			"set_transmission_loss_value", "get_transmission_loss_value");
+	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "surfaces", PROPERTY_HINT_ARRAY_TYPE, "WwiseAcousticSurface"),
+			"set_surfaces", "get_surfaces");
+}
+
+void AkGeometry::_validate_property(PropertyInfo& p_property) const
+{
+	if (use_for_reflections_and_diffraction)
+	{
+		return;
+	}
+
+	if (p_property.name == StringName("enable_diffraction") ||
+			p_property.name == StringName("enable_diffraction_on_boundary_edges"))
+	{
+		p_property.usage |= PROPERTY_USAGE_READ_ONLY;
+	}
 }
 
 void AkGeometry::_notification(int p_what)
 {
-	RETURN_IF_EDITOR;
-
 	switch (p_what)
 	{
 		case NOTIFICATION_READY:
 		{
+			ensure_face_surfaces();
+			connect_geometry_sources();
+#if defined(TOOLS_ENABLED)
+			if (OS::get_singleton()->has_feature("editor"))
+			{
+				update_gizmos();
+				if (Wwise::get_singleton()->is_initialized())
+				{
+					set_notify_transform(true);
+					sync_wwise_geometry();
+				}
+
+				break;
+			}
+#endif
 			set_notify_transform(!is_static);
 			sync_wwise_geometry();
 			break;
 		}
 		case NOTIFICATION_EXIT_TREE:
 		{
+#if defined(TOOLS_ENABLED)
+			wwise_refresh_pending = false;
+			has_synced_transform = false;
+#endif
+			disconnect_geometry_sources();
+#if defined(TOOLS_ENABLED)
+			if (OS::get_singleton()->has_feature("editor"))
+			{
+				if (is_wwise_geometry_set && Wwise::get_singleton()->is_initialized())
+				{
+					remove_wwise_geometry();
+				}
+				else if (is_wwise_geometry_set)
+				{
+					is_wwise_geometry_set = false;
+				}
+
+				break;
+			}
+#endif
 			remove_wwise_geometry();
 			break;
 		}
 		case NOTIFICATION_TRANSFORM_CHANGED:
 		{
+#if defined(TOOLS_ENABLED)
+			if (OS::get_singleton()->has_feature("editor"))
+			{
+				update_gizmos();
+				if (AkAcousticVolume* volume = get_volume_parent())
+				{
+					volume->update_gizmos();
+				}
+
+				Node3D* parent_3d = Object::cast_to<Node3D>(get_parent());
+				if (parent_3d && is_wwise_geometry_set &&
+						(!has_synced_transform ||
+								!last_synced_global_transform.is_equal_approx(parent_3d->get_global_transform())))
+				{
+					Transform3D transform = parent_3d->get_global_transform();
+					if (call_wwise_set_geometry_instance(transform))
+					{
+						last_synced_global_transform = transform;
+						has_synced_transform = true;
+					}
+				}
+
+				break;
+			}
+#endif
+			Node3D* parent_3d = Object::cast_to<Node3D>(get_parent());
+			if (parent_3d && is_wwise_geometry_set)
+			{
+				call_wwise_set_geometry_instance(parent_3d->get_global_transform());
+			}
+
+			break;
+		}
+
+		case NOTIFICATION_PARENTED:
+		{
+			ensure_face_surfaces();
+			connect_geometry_sources();
+			notify_property_list_changed();
+			break;
+		}
+
+		case NOTIFICATION_UNPARENTED:
+		{
+			disconnect_geometry_sources();
+#if defined(TOOLS_ENABLED)
+			if (OS::get_singleton()->has_feature("editor") && !Wwise::get_singleton()->is_initialized())
+			{
+				is_wwise_geometry_set = false;
+			}
+			else
+			{
+				remove_wwise_geometry();
+			}
+#else
 			remove_wwise_geometry();
-			sync_wwise_geometry();
+#endif
+			notify_property_list_changed();
 			break;
 		}
 	}
@@ -63,6 +183,13 @@ void AkGeometry::_notification(int p_what)
 
 bool AkGeometry::sync_wwise_geometry()
 {
+	Wwise* soundengine = Wwise::get_singleton();
+	if (!soundengine || !soundengine->is_initialized())
+	{
+		is_wwise_geometry_set = false;
+		return false;
+	}
+
 	Node* parent_node = get_parent();
 	if (!parent_node)
 	{
@@ -77,17 +204,23 @@ bool AkGeometry::sync_wwise_geometry()
 		return false;
 	}
 
-	PackedVector3Array vertices{};
-	PackedInt32Array triangles{};
-	bool geometry_prepared = prepare_geometry_data(parent_node, vertices, triangles);
-
-	if (!geometry_prepared)
+	AkGeometryFaceGroups source;
+	if (!collect_face_groups(parent_node, source))
 	{
 		remove_wwise_geometry();
 		return false;
 	}
 
-	bool set_ok = call_wwise_set_geometry(vertices, triangles);
+	PackedVector3Array vertices{};
+	PackedInt32Array triangles{};
+	PackedInt32Array triangle_surface_indices{};
+	if (!to_wwise_arrays(source, vertices, triangles, triangle_surface_indices))
+	{
+		remove_wwise_geometry();
+		return false;
+	}
+
+	bool set_ok = call_wwise_set_geometry(vertices, triangles, triangle_surface_indices, source.names);
 	if (!set_ok)
 	{
 		call_wwise_remove_geometry_instance();
@@ -95,233 +228,32 @@ bool AkGeometry::sync_wwise_geometry()
 	}
 
 	bool instance_ok = call_wwise_set_geometry_instance(parent_3d->get_global_transform());
+	if (instance_ok)
+	{
+#if defined(TOOLS_ENABLED)
+		last_synced_global_transform = parent_3d->get_global_transform();
+		has_synced_transform = true;
+#endif
+	}
 
 	return instance_ok;
 }
 
-bool AkGeometry::prepare_geometry_data(
-		Node* parent_node, PackedVector3Array& out_vertices, PackedInt32Array& out_triangles)
-{
-	MeshInstance3D* mesh_parent = Object::cast_to<MeshInstance3D>(parent_node);
-	CollisionObject3D* collision_object_parent = Object::cast_to<CollisionObject3D>(parent_node);
-
-	if (mesh_parent)
-	{
-		return prepare_geometry_from_mesh(mesh_parent, out_vertices, out_triangles);
-	}
-	else if (collision_object_parent)
-	{
-		return prepare_geometry_from_collision_object(collision_object_parent, out_vertices, out_triangles);
-	}
-	else
-	{
-		WwiseLogger::error_format(
-				"AkGeometry '%s' parent is neither MeshInstance3D nor CollisionObject3D.", get_path());
-		return false;
-	}
-}
-
-bool AkGeometry::prepare_geometry_from_mesh(
-		MeshInstance3D* mesh_parent, PackedVector3Array& out_vertices, PackedInt32Array& out_triangles)
-{
-	Ref<Mesh> mesh = mesh_parent->get_mesh();
-	if (mesh.is_null())
-	{
-		WwiseLogger::error_format("AkGeometry '%s' parent MeshInstance3D has no mesh assigned.", get_path());
-		return false;
-	}
-
-	Ref<MeshDataTool> mdt = create_mesh_data_tool(mesh);
-	if (mdt.is_null())
-	{
-		WwiseLogger::error_format("AkGeometry '%s' could not create MeshDataTool.", get_path());
-		return false;
-	}
-
-	int vertex_count = mdt->get_vertex_count();
-	int face_count = mdt->get_face_count();
-
-	if (vertex_count == 0 || face_count == 0)
-	{
-		WwiseLogger::error_format("AkGeometry '%s' mesh has no vertices or faces.", get_path());
-		return false;
-	}
-
-	out_vertices.clear();
-	out_vertices.resize(vertex_count);
-	out_triangles.clear();
-	out_triangles.resize(face_count * 3);
-
-	for (int i = 0; i < vertex_count; ++i)
-	{
-		Vector3 godot_vertex = mdt->get_vertex(i);
-		out_vertices[i] = Vector3(godot_vertex.x, godot_vertex.y, -godot_vertex.z);
-	}
-
-	for (int i = 0; i < face_count; ++i)
-	{
-		int p0 = mdt->get_face_vertex(i, 0);
-		int p1 = mdt->get_face_vertex(i, 1);
-		int p2 = mdt->get_face_vertex(i, 2);
-
-		out_triangles[i * 3 + 0] = p0;
-		out_triangles[i * 3 + 1] = p2;
-		out_triangles[i * 3 + 2] = p1;
-	}
-
-	return true;
-}
-
-bool AkGeometry::prepare_geometry_from_collision_object(
-		CollisionObject3D* collision_object_parent, PackedVector3Array& out_vertices, PackedInt32Array& out_triangles)
-{
-	out_vertices.clear();
-	out_triangles.clear();
-	int current_vertex_offset = 0;
-	bool has_valid_geometry = false;
-
-	for (int i = 0; i < collision_object_parent->get_child_count(); ++i)
-	{
-		CollisionShape3D* cs = Object::cast_to<CollisionShape3D>(collision_object_parent->get_child(i));
-
-		if (!cs || cs->is_disabled())
-		{
-			continue;
-		}
-
-		Ref<Shape3D> shape = cs->get_shape();
-		if (shape.is_null())
-		{
-			continue;
-		}
-
-		Ref<Mesh> temp_mesh;
-
-		if (Object::cast_to<BoxShape3D>(shape.ptr()))
-		{
-			Ref<BoxMesh> bm;
-			bm.instantiate();
-			bm->set_size(Object::cast_to<BoxShape3D>(shape.ptr())->get_size());
-			temp_mesh = bm;
-		}
-		else if (Object::cast_to<CylinderShape3D>(shape.ptr()))
-		{
-			Ref<CylinderShape3D> cyl_shape = shape;
-			Ref<CylinderMesh> cm;
-			cm.instantiate();
-			cm->set_radial_segments(16);
-			cm->set_rings(1);
-			cm->set_bottom_radius(cyl_shape->get_radius());
-			cm->set_top_radius(cyl_shape->get_radius());
-			cm->set_height(cyl_shape->get_height());
-			temp_mesh = cm;
-		}
-		else if (Object::cast_to<CapsuleShape3D>(shape.ptr()))
-		{
-			Ref<CapsuleShape3D> cap_shape = shape;
-			Ref<CapsuleMesh> cpm;
-			cpm.instantiate();
-			cpm->set_radial_segments(16);
-			cpm->set_rings(8);
-			cpm->set_radius(cap_shape->get_radius());
-			cpm->set_height(cap_shape->get_height());
-			temp_mesh = cpm;
-		}
-		else if (Object::cast_to<SphereShape3D>(shape.ptr()))
-		{
-			Ref<SphereShape3D> sph_shape = shape;
-			Ref<SphereMesh> sm;
-			sm.instantiate();
-			sm->set_radial_segments(16);
-			sm->set_rings(8);
-			sm->set_radius(sph_shape->get_radius());
-			sm->set_height(sph_shape->get_radius() * 2.0f);
-			temp_mesh = sm;
-		}
-		else if (Object::cast_to<ConcavePolygonShape3D>(shape.ptr()))
-		{
-			Ref<ConcavePolygonShape3D> concave = shape;
-			PackedVector3Array faces = concave->get_faces();
-			if (faces.size() == 0 || faces.size() % 3 != 0)
-			{
-				WwiseLogger::warning_format(
-						"AkGeometry '%s' found ConcavePolygonShape3D with invalid face data.", get_path());
-				continue;
-			}
-
-			Ref<ArrayMesh> arr_mesh;
-			arr_mesh.instantiate();
-			Array surface_array;
-			surface_array.resize(Mesh::ArrayType::ARRAY_MAX);
-			surface_array[Mesh::ArrayType::ARRAY_VERTEX] = faces;
-			arr_mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, surface_array);
-			temp_mesh = arr_mesh;
-		}
-		else
-		{
-			WwiseLogger::warning_format(
-					"AkGeometry '%s' encountered unsupported shape type '%s'.", get_path(), shape->get_class());
-			continue;
-		}
-
-		if (temp_mesh.is_valid())
-		{
-			Ref<MeshDataTool> mdt = create_mesh_data_tool(temp_mesh);
-			if (mdt.is_valid())
-			{
-				int vertex_count = mdt->get_vertex_count();
-				int face_count = mdt->get_face_count();
-
-				if (vertex_count > 0 && face_count > 0)
-				{
-					Transform3D shape_local_transform = cs->get_transform();
-
-					for (int v = 0; v < vertex_count; ++v)
-					{
-						Vector3 local_vertex = mdt->get_vertex(v);
-						Vector3 vertex_in_area_space = shape_local_transform.xform(local_vertex);
-						out_vertices.push_back(
-								Vector3(vertex_in_area_space.x, vertex_in_area_space.y, -vertex_in_area_space.z));
-					}
-
-					for (int f = 0; f < face_count; ++f)
-					{
-						int p0 = mdt->get_face_vertex(f, 0);
-						int p1 = mdt->get_face_vertex(f, 1);
-						int p2 = mdt->get_face_vertex(f, 2);
-
-						out_triangles.push_back(p0 + current_vertex_offset);
-						out_triangles.push_back(p2 + current_vertex_offset);
-						out_triangles.push_back(p1 + current_vertex_offset);
-					}
-					current_vertex_offset += vertex_count;
-					has_valid_geometry = true;
-				}
-			}
-			else
-			{
-				WwiseLogger::error_format(
-						"AkGeometry '%s' failed to create MeshDataTool for shape '%s'.", get_path(), cs->get_name());
-			}
-		}
-	}
-
-	if (!has_valid_geometry)
-	{
-		WwiseLogger::error_format(
-				"AkGeometry '%s' found no valid CollisionShapes under CollisionObject3D parent.", get_path());
-		return false;
-	}
-
-	return true;
-}
-
-bool AkGeometry::call_wwise_set_geometry(const PackedVector3Array& p_vertices, const PackedInt32Array& p_triangles)
+bool AkGeometry::call_wwise_set_geometry(const PackedVector3Array& p_vertices, const PackedInt32Array& p_triangles,
+		const PackedInt32Array& p_triangle_surface_indices, const PackedStringArray& p_surface_names)
 {
 	Wwise* soundengine = Wwise::get_singleton();
 
-	bool result = soundengine->set_geometry(p_vertices, p_triangles, acoustic_texture, transmission_loss_value, this,
-			enable_diffraction, enable_diffraction_on_boundary_edges);
+	bool reflectors_enabled = use_for_reflections_and_diffraction;
+	Array active_surfaces;
+	for (int i = 0; i < p_surface_names.size(); ++i)
+	{
+		active_surfaces.push_back(i < surfaces.size() ? surfaces[i] : Variant());
+	}
+
+	bool result = soundengine->set_geometry(p_vertices, p_triangles, active_surfaces, p_triangle_surface_indices, this,
+			reflectors_enabled ? enable_diffraction : false,
+			reflectors_enabled ? enable_diffraction_on_boundary_edges : false);
 
 	is_wwise_geometry_set = result;
 
@@ -342,7 +274,7 @@ bool AkGeometry::call_wwise_set_geometry_instance(const Transform3D& p_transform
 		return false;
 	}
 
-	bool use_for_reflect_diffract = enable_diffraction;
+	bool use_for_reflect_diffract = use_for_reflections_and_diffraction;
 
 	bool result = soundengine->set_geometry_instance(
 			this, p_transform, use_for_reflect_diffract, is_solid, bypass_portal_subtraction, geometry_instance_object);
@@ -363,9 +295,14 @@ void AkGeometry::call_wwise_remove_geometry_instance()
 	}
 
 	Wwise* soundengine = Wwise::get_singleton();
+	if (!soundengine || !soundengine->is_initialized())
+	{
+		return;
+	}
+
 	if (!soundengine->remove_geometry_instance(geometry_instance_object))
 	{
-		WwiseLogger::error_format("AkGeometry '%s' failed to remove Wwise geometry instance.", get_path());
+		WwiseLogger::error_format("AkGeometry '%s' failed to remove Wwise geometry instance.", get_name());
 	}
 }
 
@@ -377,6 +314,11 @@ void AkGeometry::call_wwise_remove_geometry_set()
 	}
 
 	Wwise* soundengine = Wwise::get_singleton();
+	if (!soundengine || !soundengine->is_initialized())
+	{
+		is_wwise_geometry_set = false;
+		return;
+	}
 
 	if (soundengine->remove_geometry(this))
 	{
@@ -384,81 +326,135 @@ void AkGeometry::call_wwise_remove_geometry_set()
 	}
 	else
 	{
-		WwiseLogger::error_format("AkGeometry '%s' failed to remove Wwise geometry set.", get_path());
+		WwiseLogger::error_format("AkGeometry '%s' failed to remove Wwise geometry set.", get_name());
 	}
 }
 
 void AkGeometry::remove_wwise_geometry()
 {
+#if defined(TOOLS_ENABLED)
+	has_synced_transform = false;
+#endif
 	call_wwise_remove_geometry_instance();
 	call_wwise_remove_geometry_set();
 }
 
-Ref<MeshDataTool> AkGeometry::create_mesh_data_tool(const Ref<Mesh>& mesh)
+#if defined(TOOLS_ENABLED)
+void AkGeometry::queue_editor_wwise_refresh()
 {
-	if (mesh.is_null())
+	Wwise* soundengine = Wwise::get_singleton();
+	if (!soundengine || !soundengine->is_initialized())
 	{
-		WwiseLogger::error_format("AkGeometry '%s' create_mesh_data_tool called with null mesh.", get_path());
-		return Ref<MeshDataTool>();
+		return;
 	}
 
-	if (mesh->get_surface_count() == 0)
+	if (!wwise_refresh_pending)
 	{
-		return Ref<MeshDataTool>();
+		wwise_refresh_pending = true;
+		call_deferred("_flush_editor_wwise_refresh");
 	}
-
-	Array surface_arrays = mesh->surface_get_arrays(0);
-	if (surface_arrays.is_empty())
-	{
-		WwiseLogger::error_format("AkGeometry '%s' Mesh surface 0 has no array data.", get_path());
-		return Ref<MeshDataTool>();
-	}
-
-	Ref<ArrayMesh> array_mesh;
-	array_mesh.instantiate();
-	array_mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, surface_arrays);
-
-	Ref<MeshDataTool> mesh_data_tool;
-	mesh_data_tool.instantiate();
-	godot::Error err = mesh_data_tool->create_from_surface(array_mesh, 0);
-
-	if (err != OK)
-	{
-		WwiseLogger::error_format(
-				"AkGeometry '%s' MeshDataTool::create_from_surface failed with error code: %d", get_path(), err);
-		return Ref<MeshDataTool>();
-	}
-
-	return mesh_data_tool;
 }
+
+void AkGeometry::_flush_editor_wwise_refresh()
+{
+	if (!wwise_refresh_pending)
+	{
+		return;
+	}
+
+	wwise_refresh_pending = false;
+
+	if (!is_inside_tree() || !OS::get_singleton()->has_feature("editor"))
+	{
+		return;
+	}
+
+	Wwise* soundengine = Wwise::get_singleton();
+	if (!soundengine || !soundengine->is_initialized())
+	{
+		return;
+	}
+
+	sync_wwise_geometry();
+}
+
+#endif
 
 PackedStringArray AkGeometry::_get_configuration_warnings() const
 {
 	PackedStringArray result;
 
 	Node* parent_node = get_parent();
+	AkAcousticVolume* volume_parent = Object::cast_to<AkAcousticVolume>(parent_node);
 	MeshInstance3D* mesh_parent = Object::cast_to<MeshInstance3D>(parent_node);
 	CollisionObject3D* collision_object_parent = Object::cast_to<CollisionObject3D>(parent_node);
 
-	if (!mesh_parent && !collision_object_parent)
+	if (!volume_parent && !mesh_parent && !collision_object_parent)
 	{
-		result.push_back("AkGeometry must be a child of either a MeshInstance3D or an CollisionObject3D node (Area3D, "
-						 "PhysicsBody3D).");
+		result.push_back("AkGeometry must be a child of AkAcousticVolume, MeshInstance3D, or CollisionObject3D.");
+	}
+
+	PackedStringArray group_names = get_face_group_names(parent_node);
+	int64_t group_count = group_names.size();
+	if (surfaces.size() > group_count)
+	{
+		result.push_back(String("AkGeometry retains ") + itos(surfaces.size() - group_count) +
+				" extra surface entries; Wwise ignores them while their face groups are absent.");
+	}
+
+	if (mesh_parent || collision_object_parent || volume_parent)
+	{
+		AkGeometryFaceGroups groups;
+		if (!collect_face_groups(parent_node, groups, false))
+		{
+			result.push_back("AkGeometry source has no usable triangle or shape data.");
+		}
 	}
 
 	return result;
 }
 
-AkGeometry::AkGeometry()
+AkGeometry::AkGeometry() { geometry_instance_object = memnew(Object); }
+
+bool AkGeometry::_property_can_revert(const StringName& p_name) const
 {
-	RETURN_IF_EDITOR;
-	geometry_instance_object = memnew(Object);
+	if (p_name != StringName("surfaces"))
+	{
+		return false;
+	}
+
+	int64_t group_count = get_face_group_names(get_parent()).size();
+	if (surfaces.size() != group_count)
+	{
+		return true;
+	}
+
+	for (int i = 0; i < surfaces.size(); ++i)
+	{
+		Ref<WwiseAcousticSurface> surface = surfaces[i];
+		if (surface.is_null() || !surface->get_enable_surface() || surface->get_acoustic_texture().is_valid() ||
+				Math::abs(surface->get_transmission_loss() - 1.0f) > 0.00001f)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool AkGeometry::_property_get_revert(const StringName& p_name, Variant& r_property) const
+{
+	if (p_name != StringName("surfaces"))
+	{
+		return false;
+	}
+
+	r_property = Array();
+	return true;
 }
 
 AkGeometry::~AkGeometry()
 {
-	RETURN_IF_EDITOR;
-
 	if (geometry_instance_object)
 	{
 		memdelete(geometry_instance_object);
@@ -479,14 +475,7 @@ void AkGeometry::set_enable_diffraction(bool p_enable_diffraction)
 	if (enable_diffraction != p_enable_diffraction)
 	{
 		enable_diffraction = p_enable_diffraction;
-
-		RETURN_IF_EDITOR;
-
-		if (is_inside_tree())
-		{
-			remove_wwise_geometry();
-			sync_wwise_geometry();
-		}
+		refresh_geometry();
 	}
 }
 
@@ -497,14 +486,7 @@ void AkGeometry::set_enable_diffraction_on_boundary_edges(bool p_enable_diffract
 	if (enable_diffraction_on_boundary_edges != p_enable_diffraction_on_boundary_edges)
 	{
 		enable_diffraction_on_boundary_edges = p_enable_diffraction_on_boundary_edges;
-
-		RETURN_IF_EDITOR;
-
-		if (is_inside_tree())
-		{
-			remove_wwise_geometry();
-			sync_wwise_geometry();
-		}
+		refresh_geometry();
 	}
 }
 
@@ -515,14 +497,7 @@ void AkGeometry::set_bypass_portal_subtraction(bool p_bypass)
 	if (bypass_portal_subtraction != p_bypass)
 	{
 		bypass_portal_subtraction = p_bypass;
-
-		RETURN_IF_EDITOR;
-
-		if (is_inside_tree())
-		{
-			remove_wwise_geometry();
-			sync_wwise_geometry();
-		}
+		refresh_geometry();
 	}
 }
 
@@ -533,52 +508,250 @@ void AkGeometry::set_is_solid(bool p_is_solid)
 	if (is_solid != p_is_solid)
 	{
 		is_solid = p_is_solid;
-
-		RETURN_IF_EDITOR;
-
-		if (is_inside_tree())
-		{
-			remove_wwise_geometry();
-			sync_wwise_geometry();
-		}
+		refresh_geometry();
 	}
 }
 
 bool AkGeometry::get_is_solid() const { return is_solid; }
 
-void AkGeometry::set_acoustic_texture(const Ref<WwiseAcousticTexture>& p_acoustic_texture)
+AkAcousticVolume* AkGeometry::get_volume_parent() const { return Object::cast_to<AkAcousticVolume>(get_parent()); }
+
+void AkGeometry::set_surfaces(const Array& p_surfaces)
 {
-	if (acoustic_texture != p_acoustic_texture)
+	Array updated;
+
+	for (int i = 0; i < p_surfaces.size(); ++i)
 	{
-		acoustic_texture = p_acoustic_texture;
+		updated.push_back(p_surfaces[i]);
+	}
+
+	surfaces.clear();
+
+	for (int i = 0; i < updated.size(); ++i)
+	{
+		surfaces.push_back(updated[i]);
+	}
+
+	ensure_face_surfaces();
+
+	connect_geometry_sources();
+	notify_property_list_changed();
+	refresh_geometry();
+}
+
+Array AkGeometry::get_surfaces() const
+{
+	Array result;
+
+	for (int i = 0; i < surfaces.size(); ++i)
+	{
+		result.push_back(surfaces[i]);
+	}
+
+	return result;
+}
+
+void AkGeometry::ensure_face_surfaces()
+{
+	int64_t group_count = get_face_group_names(get_parent()).size();
+	int64_t surface_count = MAX(surfaces.size(), group_count);
+	Array ensured;
+
+	for (int64_t i = 0; i < surface_count; ++i)
+	{
+		Ref<WwiseAcousticSurface> surface;
+
+		if (i < surfaces.size())
+		{
+			surface = surfaces[i];
+		}
+
+		bool already_used = false;
+
+		for (int previous = 0; previous < ensured.size(); ++previous)
+		{
+			Ref<WwiseAcousticSurface> previous_surface = ensured[previous];
+			if (previous_surface == surface)
+			{
+				already_used = true;
+				break;
+			}
+		}
+
+		if (surface.is_null() || already_used || !surface->is_local_to_scene())
+		{
+			if (surface.is_valid())
+			{
+				surface = surface->duplicate_surface();
+			}
+			else
+			{
+				surface.instantiate();
+			}
+		}
+
+		surface->set_local_to_scene(true);
+		ensured.push_back(surface);
+	}
+
+	surfaces.clear();
+
+	for (int i = 0; i < ensured.size(); ++i)
+	{
+		surfaces.push_back(ensured[i]);
+	}
+
+	notify_property_list_changed();
+}
+
+void AkGeometry::set_use_for_reflections_and_diffraction(bool p_enabled)
+{
+	if (use_for_reflections_and_diffraction != p_enabled)
+	{
+		use_for_reflections_and_diffraction = p_enabled;
 		notify_property_list_changed();
-
-		RETURN_IF_EDITOR;
-
-		if (is_inside_tree())
-		{
-			remove_wwise_geometry();
-			sync_wwise_geometry();
-		}
+		refresh_geometry();
 	}
 }
 
-Ref<WwiseAcousticTexture> AkGeometry::get_acoustic_texture() const { return acoustic_texture; }
+bool AkGeometry::get_use_for_reflections_and_diffraction() const { return use_for_reflections_and_diffraction; }
 
-void AkGeometry::set_transmission_loss_value(float p_transmission_loss_value)
+bool AkGeometry::register_wwise_geometry() { return sync_wwise_geometry(); }
+
+void AkGeometry::connect_geometry_sources()
 {
-	if (transmission_loss_value != p_transmission_loss_value)
+	disconnect_geometry_sources();
+	Callable callback = callable_mp(this, &AkGeometry::_on_geometry_source_changed);
+	Node* parent = get_parent();
+
+	if (parent)
 	{
-		transmission_loss_value = p_transmission_loss_value;
-
-		RETURN_IF_EDITOR;
-
-		if (is_inside_tree())
+		connected_parent_id = parent->get_instance_id();
+		if (!parent->is_connected("child_order_changed", callback))
 		{
-			remove_wwise_geometry();
-			sync_wwise_geometry();
+			parent->connect("child_order_changed", callback);
 		}
+	}
+
+	auto connect_node_signal = [&](Node* node, const StringName& signal, const Callable& signal_callback)
+	{
+		if (node && node->has_signal(signal) && !node->is_connected(signal, signal_callback))
+		{
+			node->connect(signal, signal_callback);
+			connected_node_signals.push_back({ node->get_instance_id(), signal });
+		}
+	};
+
+	auto connect_resource = [&](const Ref<Resource>& resource)
+	{
+		if (resource.is_valid() && !resource->is_connected("changed", callback))
+		{
+			resource->connect("changed", callback);
+			connected_sources.push_back(resource);
+		}
+	};
+
+	if (Object::cast_to<AkAcousticVolume>(parent))
+	{
+		connect_node_signal(parent, "box_changed", callback);
+	}
+	else if (Object::cast_to<CollisionObject3D>(parent))
+	{
+		for (int i = 0; i < parent->get_child_count(); ++i)
+		{
+			CollisionShape3D* collision_shape = Object::cast_to<CollisionShape3D>(parent->get_child(i));
+			if (collision_shape)
+			{
+				connect_resource(collision_shape->get_shape());
+				connect_node_signal(collision_shape, "renamed", callback);
+			}
+		}
+	}
+
+	if (MeshInstance3D* mesh_instance = Object::cast_to<MeshInstance3D>(parent))
+	{
+		connect_node_signal(mesh_instance, "mesh_changed", callback);
+		Ref<Mesh> mesh = mesh_instance->get_mesh();
+		connect_resource(mesh);
+
+		if (mesh.is_valid())
+		{
+			for (int i = 0; i < mesh->get_surface_count(); ++i)
+			{
+				connect_resource(mesh->surface_get_material(i));
+			}
+		}
+	}
+
+	for (int i = 0; i < surfaces.size(); ++i)
+	{
+		Ref<WwiseAcousticSurface> surface = surfaces[i];
+		connect_resource(surface);
 	}
 }
 
-float AkGeometry::get_transmission_loss_value() const { return transmission_loss_value; }
+void AkGeometry::disconnect_geometry_sources()
+{
+	Callable callback = callable_mp(this, &AkGeometry::_on_geometry_source_changed);
+
+	Node* connected_parent = Object::cast_to<Node>(ObjectDB::get_instance(connected_parent_id));
+	if (connected_parent && connected_parent->is_connected("child_order_changed", callback))
+	{
+		connected_parent->disconnect("child_order_changed", callback);
+	}
+
+	connected_parent_id = 0;
+	for (const std::pair<uint64_t, StringName>& connection : connected_node_signals)
+	{
+		Node* node = Object::cast_to<Node>(ObjectDB::get_instance(connection.first));
+		if (node && node->is_connected(connection.second, callback))
+		{
+			node->disconnect(connection.second, callback);
+		}
+	}
+
+	connected_node_signals.clear();
+
+	for (Ref<Resource>& source : connected_sources)
+	{
+		if (source.is_valid() && source->is_connected("changed", callback))
+		{
+			source->disconnect("changed", callback);
+		}
+	}
+
+	connected_sources.clear();
+}
+
+void AkGeometry::_on_geometry_source_changed()
+{
+	ensure_face_surfaces();
+	connect_geometry_sources();
+	notify_property_list_changed();
+	refresh_geometry();
+}
+
+void AkGeometry::refresh_geometry()
+{
+	if (!is_inside_tree())
+	{
+		return;
+	}
+
+#if defined(TOOLS_ENABLED)
+	if (OS::get_singleton()->has_feature("editor"))
+	{
+		update_gizmos();
+
+		if (AkAcousticVolume* volume = get_volume_parent())
+		{
+			volume->update_gizmos();
+		}
+
+		queue_editor_wwise_refresh();
+		return;
+	}
+#endif
+
+	sync_wwise_geometry();
+}
