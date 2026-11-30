@@ -57,6 +57,7 @@ private:
 
 	bool initialize_wwise_systems();
 	bool shutdown_wwise_system();
+	void install_acoustics_manager(Node* p_host);
 
 	static CAkLock callback_data_lock;
 
@@ -169,7 +170,8 @@ public:
 					AkRoomDistanceBehavior_Default);
 	bool remove_room(const Node* game_object);
 	bool set_portal(const Node* game_object, const Transform3D transform, const Vector3& extent, const Node* front_room,
-			const Node* back_room, bool enabled);
+			const Node* back_room, bool enabled, float adjacent_room_bleed = 1.0f);
+	bool set_adjacent_room_bleed(float adjacent_room_bleed);
 	bool remove_portal(const Node* game_object);
 	bool set_portal_obstruction_and_occlusion(
 			const Node* portal, const float obstruction_value, const float occlusion_value);

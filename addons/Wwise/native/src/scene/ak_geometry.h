@@ -15,6 +15,14 @@ class AkGeometry : public Node3D
 {
 	GDCLASS(AkGeometry, Node3D);
 
+public:
+	enum class SyncResult
+	{
+		SUCCESS,
+		RETRY,
+		WAIT_FOR_CHANGE,
+	};
+
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
@@ -35,6 +43,7 @@ private:
 	uint64_t connected_parent_id{};
 
 	bool is_wwise_geometry_set{ false };
+	bool is_wwise_geometry_instance_set{ false };
 
 #if defined(TOOLS_ENABLED)
 	bool wwise_refresh_pending = false;
@@ -42,7 +51,8 @@ private:
 	Transform3D last_synced_global_transform;
 #endif
 
-	bool sync_wwise_geometry();
+	SyncResult sync_wwise_geometry();
+	void refresh_wwise_geometry();
 	bool call_wwise_set_geometry(const PackedVector3Array& p_vertices, const PackedInt32Array& p_triangles,
 			const PackedInt32Array& p_triangle_surface_indices, const PackedStringArray& p_surface_names);
 	bool call_wwise_set_geometry_instance(const Transform3D& p_transform);
@@ -50,7 +60,6 @@ private:
 	void disconnect_geometry_sources();
 	void _on_geometry_source_changed();
 	void refresh_geometry();
-	void call_wwise_remove_geometry_instance();
 	void call_wwise_remove_geometry_set();
 	void remove_wwise_geometry();
 
@@ -86,8 +95,13 @@ public:
 
 	void set_surfaces(const Array& p_surfaces);
 	Array get_surfaces() const;
+
 	void ensure_face_surfaces();
+
 	void set_use_for_reflections_and_diffraction(bool p_enabled);
 	bool get_use_for_reflections_and_diffraction() const;
-	bool register_wwise_geometry();
+
+	SyncResult register_wwise_geometry();
+	const Object* get_registered_geometry_instance() const;
+	void update_acoustic_transform_notifications();
 };
