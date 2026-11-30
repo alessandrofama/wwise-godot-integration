@@ -20,6 +20,7 @@
 #include "core/types/wwise_switch_group.h"
 #include "core/types/wwise_trigger.cpp"
 #include "core/wwise_external_source_info.h"
+#include "scene/ak_acoustics_manager.h"
 #include "core/wwise_gdextension.cpp"
 #include "core/wwise_io_hook.cpp"
 #include "core/wwise_logger.cpp"
@@ -27,6 +28,7 @@
 #include "core/wwise_plugin_info.cpp"
 #include "core/wwise_settings.cpp"
 #include "scene/ak_acoustic_volume.cpp"
+#include "scene/ak_acoustics_manager.cpp"
 #include "scene/ak_bank.cpp"
 #include "scene/ak_early_reflections.cpp"
 #include "scene/ak_environment.cpp"
@@ -54,6 +56,7 @@
 #include "editor/plugins/ak_android_export_plugin.cpp"
 #include "editor/plugins/ak_editor_export_plugin.cpp"
 #include "editor/plugins/ak_editor_plugin.cpp"
+#include "editor/plugins/ak_portal_gizmo_plugin.cpp"
 #include "editor/plugins/ak_event_3d_gizmo_plugin.cpp"
 #include "editor/plugins/ak_geometry_inspector_plugin.cpp"
 #include "editor/plugins/ak_wwise_editor_inspector_plugin.cpp"
@@ -147,6 +150,7 @@ void register_wwise_types(ModuleInitializationLevel p_level)
 		ClassDB::register_class<AkRoom>();
 		ClassDB::register_class<AkEarlyReflections>();
 		ClassDB::register_class<AkAcousticVolume>();
+		ClassDB::register_internal_class<AkAcousticsManager>();
 	}
 
 	if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR)
@@ -179,6 +183,7 @@ void register_wwise_types(ModuleInitializationLevel p_level)
 
 		ClassDB::register_class<AkEvent3DGizmoPlugin>();
 		ClassDB::register_class<AkAcousticVolumeGizmoPlugin>();
+		ClassDB::register_class<AkPortalGizmoPlugin>();
 		ClassDB::register_class<AkEditorExportPlugin>();
 		ClassDB::register_class<AkAndroidExportPlugin>();
 		ClassDB::register_class<WwiseBaseInformation>();
