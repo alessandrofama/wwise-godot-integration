@@ -1,81 +1,76 @@
 #include "ak_editor_plugin.h"
 #include "scene/ak_acoustic_volume.h"
+#include "scene/ak_acoustics_manager.h"
 #include "scene/ak_geometry.h"
+#include "scene/ak_portal.h"
 #include <godot_cpp/classes/editor_interface.hpp>
 #include <godot_cpp/classes/editor_selection.hpp>
-#include <unordered_set>
-
-void AkEditorPlugin::_bind_methods()
-{
-	ClassDB::bind_method(D_METHOD("_on_editor_selection_changed"), &AkEditorPlugin::_on_editor_selection_changed);
-}
 
 void AkEditorPlugin::_on_editor_selection_changed()
 {
-	std::unordered_set<uint64_t> next_volumes;
+	std::unordered_set<uint64_t> selected_nodes;
 
 	if (editor_selection)
 	{
-		TypedArray<Node> selected_nodes = editor_selection->get_selected_nodes();
-		for (int i = 0; i < selected_nodes.size(); ++i)
+		const TypedArray<Node> selection = editor_selection->get_selected_nodes();
+		for (int i = 0; i < selection.size(); ++i)
 		{
-			Node* node = Object::cast_to<Node>(selected_nodes[i]);
-			if (!node)
+			Object* node = selection[i];
+			if (Object::cast_to<AkAcousticVolume>(node) || Object::cast_to<AkGeometry>(node) ||
+					Object::cast_to<AkPortal>(node))
+			{
+				selected_nodes.insert(node->get_instance_id());
+			}
+		}
+	}
+
+	const auto refresh_changed_nodes = [&](const auto& p_selection, const auto& p_other_selection)
+	{
+		for (uint64_t id : p_selection)
+		{
+			if (p_other_selection.contains(id))
 			{
 				continue;
 			}
 
-			if (Object::cast_to<AkAcousticVolume>(node))
+			Object* node = ObjectDB::get_instance(id);
+
+			if (auto* geometry = Object::cast_to<AkGeometry>(node))
 			{
-				next_volumes.insert(node->get_instance_id());
-			}
-			else if (Object::cast_to<AkGeometry>(node))
-			{
-				if (AkAcousticVolume* parent = Object::cast_to<AkAcousticVolume>(node->get_parent()))
+				if (auto* volume = AkAcousticVolumeGizmoPlugin::get_geometry_volume(geometry))
 				{
-					next_volumes.insert(parent->get_instance_id());
+					volume->update_gizmos();
+					geometry->update_gizmos();
 				}
 			}
-		}
-	}
-
-	auto refresh_volume = [](uint64_t p_id)
-	{
-		if (AkAcousticVolume* volume = Object::cast_to<AkAcousticVolume>(ObjectDB::get_instance(p_id)))
-		{
-			volume->update_gizmos();
-			if (AkGeometry* geometry = volume->get_geometry_child())
+			else if (auto* volume = Object::cast_to<AkAcousticVolume>(node))
 			{
-				geometry->update_gizmos();
+				const AkGeometry* geometry = volume->get_geometry_child();
+
+				if (!geometry || !p_selection.contains(geometry->get_instance_id()) ||
+						!p_other_selection.contains(geometry->get_instance_id()))
+				{
+					volume->update_gizmos();
+				}
+			}
+			else if (auto* portal = Object::cast_to<AkPortal>(node))
+			{
+				portal->update_gizmos();
 			}
 		}
 	};
 
-	for (uint64_t id : acoustic_volume_selection)
-	{
-		refresh_volume(id);
-	}
-
-	for (uint64_t id : next_volumes)
-	{
-		if (!acoustic_volume_selection.count(id))
-		{
-			refresh_volume(id);
-		}
-	}
-
-	acoustic_volume_selection.swap(next_volumes);
+	refresh_changed_nodes(selected_gizmo_nodes, selected_nodes);
+	refresh_changed_nodes(selected_nodes, selected_gizmo_nodes);
+	selected_gizmo_nodes.swap(selected_nodes);
 }
 
 void AkEditorPlugin::_enter_tree()
 {
+	AkAcousticsManager::install(this);
+
 	EditorInterface* editor = EditorInterface::get_singleton();
 	editor_selection = editor ? editor->get_selection() : nullptr;
-	Callable selection_changed_callback(this, "_on_editor_selection_changed");
-	if (editor_selection && !editor_selection->is_connected("selection_changed", selection_changed_callback))
-	{
-		editor_selection->connect("selection_changed", selection_changed_callback);
-	}
 
 	if (!ProjectSettings::get_singleton()->has_setting("autoload/WwiseRuntimeManager"))
 	{
@@ -89,6 +84,10 @@ void AkEditorPlugin::_enter_tree()
 	acoustic_volume_gizmo_plugin->set_undo_redo_manager(get_undo_redo());
 	add_node_3d_gizmo_plugin(acoustic_volume_gizmo_plugin);
 
+	portal_gizmo_plugin.instantiate();
+	portal_gizmo_plugin->set_undo_redo_manager(get_undo_redo());
+	add_node_3d_gizmo_plugin(portal_gizmo_plugin);
+
 	export_plugin.instantiate();
 	add_export_plugin(export_plugin);
 
@@ -101,18 +100,25 @@ void AkEditorPlugin::_enter_tree()
 	geometry_inspector_plugin.instantiate();
 	add_inspector_plugin(geometry_inspector_plugin);
 
+	const Callable selection_changed_callback = callable_mp(this, &AkEditorPlugin::_on_editor_selection_changed);
+	if (editor_selection && !editor_selection->is_connected("selection_changed", selection_changed_callback))
+	{
+		editor_selection->connect("selection_changed", selection_changed_callback);
+	}
 	_on_editor_selection_changed();
 }
 
 void AkEditorPlugin::_exit_tree()
 {
-	Callable selection_changed_callback(this, "_on_editor_selection_changed");
+	const Callable selection_changed_callback = callable_mp(this, &AkEditorPlugin::_on_editor_selection_changed);
+
 	if (editor_selection && editor_selection->is_connected("selection_changed", selection_changed_callback))
 	{
 		editor_selection->disconnect("selection_changed", selection_changed_callback);
 	}
 
 	editor_selection = nullptr;
+	selected_gizmo_nodes.clear();
 
 	remove_inspector_plugin(inspector_plugin);
 	remove_inspector_plugin(geometry_inspector_plugin);
@@ -120,5 +126,7 @@ void AkEditorPlugin::_exit_tree()
 	remove_export_plugin(android_export_plugin);
 	remove_node_3d_gizmo_plugin(gizmo_plugin);
 	remove_node_3d_gizmo_plugin(acoustic_volume_gizmo_plugin);
+	remove_node_3d_gizmo_plugin(portal_gizmo_plugin);
+	portal_gizmo_plugin.unref();
 	remove_autoload_singleton("WwiseRuntimeManager");
 }

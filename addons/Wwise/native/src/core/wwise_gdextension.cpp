@@ -67,6 +67,7 @@ void Wwise::_bind_methods()
 {
 	ClassDB::bind_method(D_METHOD("init"), &Wwise::init);
 	ClassDB::bind_method(D_METHOD("render_audio"), &Wwise::render_audio);
+	ClassDB::bind_method(D_METHOD("_install_acoustics_manager", "host"), &Wwise::install_acoustics_manager);
 	ClassDB::bind_method(D_METHOD("shutdown"), &Wwise::shutdown);
 	ClassDB::bind_method(D_METHOD("set_banks_path", "root_output_path"), &Wwise::set_banks_path);
 	ClassDB::bind_method(D_METHOD("set_current_language", "language"), &Wwise::set_current_language);
@@ -164,8 +165,11 @@ void Wwise::_bind_methods()
 			DEFVAL((AkUtils::AkRoomDistanceBehavior)AkRoomDistanceBehavior_Default));
 	ClassDB::bind_method(D_METHOD("remove_room", "game_object"), &Wwise::remove_room);
 	ClassDB::bind_method(
-			D_METHOD("set_portal", "game_object", "transform", "extent", "front_room", "back_room", "enabled"),
-			&Wwise::set_portal);
+			D_METHOD("set_portal", "game_object", "transform", "extent", "front_room", "back_room", "enabled",
+					"adjacent_room_bleed"),
+			&Wwise::set_portal, DEFVAL(1.0f));
+	ClassDB::bind_method(
+			D_METHOD("set_adjacent_room_bleed", "adjacent_room_bleed"), &Wwise::set_adjacent_room_bleed);
 	ClassDB::bind_method(D_METHOD("remove_portal", "game_object"), &Wwise::remove_portal);
 	ClassDB::bind_method(
 			D_METHOD("set_portal_obstruction_and_occlusion", "portal", "obstruction_value", "occlusion_value"),
@@ -268,6 +272,12 @@ void Wwise::init()
 #endif
 
 	AkBankManager::load_init_bank();
+	AkAcousticsManager::notify_wwise_initialized();
+}
+
+void Wwise::install_acoustics_manager(Node* p_host)
+{
+	AkAcousticsManager::install(p_host);
 }
 
 void Wwise::render_audio()
@@ -1268,7 +1278,7 @@ bool Wwise::remove_room(const Node* game_object)
 }
 
 bool Wwise::set_portal(const Node* game_object, const Transform3D transform, const Vector3& extent,
-		const Node* front_room, const Node* back_room, bool enabled)
+		const Node* front_room, const Node* back_room, bool enabled, float adjacent_room_bleed)
 {
 	AkGameObjectID id = get_ak_game_object_id(game_object);
 	AkGameObjectID front_room_id = get_ak_game_object_id(front_room);
@@ -1288,16 +1298,22 @@ bool Wwise::set_portal(const Node* game_object, const Transform3D transform, con
 	portal_params.Extent = portal_extent;
 	portal_params.FrontRoom = front_room ? AkRoomID::FromGameObjectID(front_room_id) : AK::Acoustics::kOutdoorRoomID;
 	portal_params.BackRoom = back_room ? AkRoomID::FromGameObjectID(back_room_id) : AK::Acoustics::kOutdoorRoomID;
+	portal_params.AdjacentRoomBleed = Math::max(adjacent_room_bleed, 0.0f);
 	portal_params.bEnabled = enabled;
 
-	return ERROR_CHECK(AK::Acoustics::SetPortal(id, portal_params));
+	return ERROR_CHECK(AK::Acoustics::SetPortal(
+			id, portal_params, game_object ? String(game_object->get_name()).utf8().get_data() : nullptr));
+}
+
+bool Wwise::set_adjacent_room_bleed(float adjacent_room_bleed)
+{
+	return ERROR_CHECK(AK::Acoustics::SetAdjacentRoomBleed(Math::max(adjacent_room_bleed, 0.0f)));
 }
 
 bool Wwise::remove_portal(const Node* game_object)
 {
-	AkGameObjectID id = get_ak_game_object_id(game_object);
-
-	return ERROR_CHECK(AK::Acoustics::RemovePortal(id));
+	const AKRESULT result = AK::Acoustics::RemovePortal(get_ak_game_object_id(game_object));
+	return result == AK_IDNotFound || ERROR_CHECK(result);
 }
 
 bool Wwise::set_portal_obstruction_and_occlusion(

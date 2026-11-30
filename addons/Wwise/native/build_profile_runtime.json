@@ -13,6 +13,7 @@
 		"CylinderShape3D",
 		"DisplayServer",
 		"Engine",
+		"Geometry3D",
 		"JSON",
 		"Material",
 		"MeshInstance3D",

@@ -25,11 +25,12 @@ void AkAcousticVolume::_bind_methods()
 	ClassDB::bind_method(
 			D_METHOD("set_box_state", "transform", "box_size", "box_center"), &AkAcousticVolume::set_box_state);
 	ADD_SIGNAL(MethodInfo("box_changed"));
+	ADD_SIGNAL(MethodInfo("_acoustic_source_changed"));
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "box_size", PROPERTY_HINT_NONE), "set_box_size", "get_box_size");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "box_center", PROPERTY_HINT_NONE), "set_box_center", "get_box_center");
 }
 
-AkAcousticVolume::AkAcousticVolume() = default;
+AkAcousticVolume::AkAcousticVolume() { set_notify_transform(true); }
 
 void AkAcousticVolume::set_box_size(const Vector3& p_size)
 {
@@ -130,6 +131,11 @@ void AkAcousticVolume::_notification(int p_what)
 {
 	bool is_editor = Engine::get_singleton()->is_editor_hint();
 
+	if (p_what == NOTIFICATION_TRANSFORM_CHANGED && is_inside_tree())
+	{
+		emit_signal("_acoustic_source_changed");
+	}
+
 	if (p_what == NOTIFICATION_CHILD_ORDER_CHANGED)
 	{
 		refresh_associated_geometry(this);
@@ -137,6 +143,14 @@ void AkAcousticVolume::_notification(int p_what)
 		if (is_editor)
 		{
 			update_gizmos();
+
+			for (int i = 0; i < get_child_count(); ++i)
+			{
+				if (auto* geometry = Object::cast_to<AkGeometry>(get_child(i)))
+				{
+					geometry->update_gizmos();
+				}
+			}
 		}
 #endif
 	}
@@ -185,6 +199,7 @@ void AkAcousticVolume::_notification(int p_what)
 			if (is_editor)
 			{
 				String new_parent_name = get_name();
+
 				if (AkGeometry* geometry = get_geometry_child())
 				{
 					geometry->set_name(new_parent_name + "_AkGeometry");

@@ -8,6 +8,10 @@ func _init() -> void:
 	Wwise.init()
 
 	
+func _enter_tree() -> void:
+	Wwise._install_acoustics_manager(self)
+
+
 func _process(_delta: float) -> void:
 	if Wwise.is_initialized():
 		Wwise.render_audio()
