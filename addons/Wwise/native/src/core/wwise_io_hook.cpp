@@ -156,15 +156,16 @@ void WwiseIOHook::write(
 		file->seek(wanted_file_write_position);
 	}
 
+	const int64_t write_start_position = file->get_position();
 	int bytes_length = io_transfer_info.uRequestedSize;
 	PackedByteArray bytes;
 	bytes.resize(bytes_length);
 
 	memcpy((void*)bytes.ptr(), io_transfer_info.pBuffer, bytes_length * sizeof(uint8_t));
 	file->store_buffer(bytes);
-	const size_t bytes_written = file->get_length();
+	const int64_t bytes_written = file->get_position() - write_start_position;
 
-	AKASSERT(bytes_written == static_cast<size_t>(io_transfer_info.uRequestedSize));
+	AKASSERT(bytes_written == static_cast<int64_t>(io_transfer_info.uRequestedSize));
 
 	if (bytes_written == io_transfer_info.uRequestedSize)
 	{
