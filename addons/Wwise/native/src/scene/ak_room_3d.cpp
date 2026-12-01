@@ -1,8 +1,8 @@
-#include "ak_room.h"
-#include "ak_acoustic_volume.h"
+#include "ak_room_3d.h"
+#include "ak_acoustic_volume_3d.h"
 #include "ak_acoustics_manager.h"
-#include "ak_geometry.h"
-#include "ak_portal.h"
+#include "ak_geometry_3d.h"
+#include "ak_portal_3d.h"
 #include <cmath>
 #include <godot_cpp/classes/box_shape3d.hpp>
 #include <godot_cpp/classes/capsule_shape3d.hpp>
@@ -89,38 +89,39 @@ AABB room_triangle_bounds(const AkGeometryFaceGroups& p_faces, const Transform3D
 }
 } //namespace
 
-void AkRoom::_bind_methods()
+void AkRoom3D::_bind_methods()
 {
-	ClassDB::bind_method(D_METHOD("set_aux_bus", "aux_bus"), &AkRoom::set_aux_bus);
-	ClassDB::bind_method(D_METHOD("get_aux_bus"), &AkRoom::get_aux_bus);
-	ClassDB::bind_method(D_METHOD("set_reverb_level", "reverb_level"), &AkRoom::set_reverb_level);
-	ClassDB::bind_method(D_METHOD("get_reverb_level"), &AkRoom::get_reverb_level);
-	ClassDB::bind_method(D_METHOD("set_transmission_loss", "transmission_loss"), &AkRoom::set_transmission_loss);
-	ClassDB::bind_method(D_METHOD("get_transmission_loss"), &AkRoom::get_transmission_loss);
-	ClassDB::bind_method(D_METHOD("set_associated_geometry", "associated_geometry"), &AkRoom::set_associated_geometry);
-	ClassDB::bind_method(D_METHOD("get_associated_geometry"), &AkRoom::get_associated_geometry);
-	ClassDB::bind_method(D_METHOD("set_room_tone_event", "room_tone_event"), &AkRoom::set_room_tone_event);
-	ClassDB::bind_method(D_METHOD("get_room_tone_event"), &AkRoom::get_room_tone_event);
+	ClassDB::bind_method(D_METHOD("set_aux_bus", "aux_bus"), &AkRoom3D::set_aux_bus);
+	ClassDB::bind_method(D_METHOD("get_aux_bus"), &AkRoom3D::get_aux_bus);
+	ClassDB::bind_method(D_METHOD("set_reverb_level", "reverb_level"), &AkRoom3D::set_reverb_level);
+	ClassDB::bind_method(D_METHOD("get_reverb_level"), &AkRoom3D::get_reverb_level);
+	ClassDB::bind_method(D_METHOD("set_transmission_loss", "transmission_loss"), &AkRoom3D::set_transmission_loss);
+	ClassDB::bind_method(D_METHOD("get_transmission_loss"), &AkRoom3D::get_transmission_loss);
 	ClassDB::bind_method(
-			D_METHOD("set_aux_send_level_to_self", "aux_send_level_to_self"), &AkRoom::set_aux_send_level_to_self);
-	ClassDB::bind_method(D_METHOD("get_aux_send_level_to_self"), &AkRoom::get_aux_send_level_to_self);
-	ClassDB::bind_method(D_METHOD("set_keep_registered", "keep_registered"), &AkRoom::set_keep_registered);
-	ClassDB::bind_method(D_METHOD("get_keep_registered"), &AkRoom::get_keep_registered);
-	ClassDB::bind_method(D_METHOD("set_room_priority", "room_priority"), &AkRoom::set_room_priority);
-	ClassDB::bind_method(D_METHOD("get_room_priority"), &AkRoom::get_room_priority);
-	ClassDB::bind_method(D_METHOD("set_distance_behavior", "distance_behavior"), &AkRoom::set_distance_behavior);
-	ClassDB::bind_method(D_METHOD("get_distance_behavior"), &AkRoom::get_distance_behavior);
-	ClassDB::bind_method(D_METHOD("set_enable_reverb_zone", "enable_reverb_zone"), &AkRoom::set_enable_reverb_zone);
-	ClassDB::bind_method(D_METHOD("get_enable_reverb_zone"), &AkRoom::get_enable_reverb_zone);
-	ClassDB::bind_method(D_METHOD("set_parent_room", "parent_room"), &AkRoom::set_parent_room);
-	ClassDB::bind_method(D_METHOD("get_parent_room"), &AkRoom::get_parent_room);
+			D_METHOD("set_associated_geometry", "associated_geometry"), &AkRoom3D::set_associated_geometry);
+	ClassDB::bind_method(D_METHOD("get_associated_geometry"), &AkRoom3D::get_associated_geometry);
+	ClassDB::bind_method(D_METHOD("set_room_tone_event", "room_tone_event"), &AkRoom3D::set_room_tone_event);
+	ClassDB::bind_method(D_METHOD("get_room_tone_event"), &AkRoom3D::get_room_tone_event);
 	ClassDB::bind_method(
-			D_METHOD("set_transition_region_width", "transition_region_width"), &AkRoom::set_transition_region_width);
-	ClassDB::bind_method(D_METHOD("get_transition_region_width"), &AkRoom::get_transition_region_width);
-	ClassDB::bind_method(D_METHOD("has_effect_on_location", "world_point"), &AkRoom::has_effect_on_location);
-	ClassDB::bind_method(D_METHOD("get_root_room"), &AkRoom::get_root_room);
-	ClassDB::bind_method(D_METHOD("get_room_world_center"), &AkRoom::get_room_world_center);
-	ClassDB::bind_method(D_METHOD("get_room_display_name"), &AkRoom::get_room_display_name);
+			D_METHOD("set_aux_send_level_to_self", "aux_send_level_to_self"), &AkRoom3D::set_aux_send_level_to_self);
+	ClassDB::bind_method(D_METHOD("get_aux_send_level_to_self"), &AkRoom3D::get_aux_send_level_to_self);
+	ClassDB::bind_method(D_METHOD("set_keep_registered", "keep_registered"), &AkRoom3D::set_keep_registered);
+	ClassDB::bind_method(D_METHOD("get_keep_registered"), &AkRoom3D::get_keep_registered);
+	ClassDB::bind_method(D_METHOD("set_room_priority", "room_priority"), &AkRoom3D::set_room_priority);
+	ClassDB::bind_method(D_METHOD("get_room_priority"), &AkRoom3D::get_room_priority);
+	ClassDB::bind_method(D_METHOD("set_distance_behavior", "distance_behavior"), &AkRoom3D::set_distance_behavior);
+	ClassDB::bind_method(D_METHOD("get_distance_behavior"), &AkRoom3D::get_distance_behavior);
+	ClassDB::bind_method(D_METHOD("set_enable_reverb_zone", "enable_reverb_zone"), &AkRoom3D::set_enable_reverb_zone);
+	ClassDB::bind_method(D_METHOD("get_enable_reverb_zone"), &AkRoom3D::get_enable_reverb_zone);
+	ClassDB::bind_method(D_METHOD("set_parent_room", "parent_room"), &AkRoom3D::set_parent_room);
+	ClassDB::bind_method(D_METHOD("get_parent_room"), &AkRoom3D::get_parent_room);
+	ClassDB::bind_method(
+			D_METHOD("set_transition_region_width", "transition_region_width"), &AkRoom3D::set_transition_region_width);
+	ClassDB::bind_method(D_METHOD("get_transition_region_width"), &AkRoom3D::get_transition_region_width);
+	ClassDB::bind_method(D_METHOD("has_effect_on_location", "world_point"), &AkRoom3D::has_effect_on_location);
+	ClassDB::bind_method(D_METHOD("get_root_room"), &AkRoom3D::get_root_room);
+	ClassDB::bind_method(D_METHOD("get_room_world_center"), &AkRoom3D::get_room_world_center);
+	ClassDB::bind_method(D_METHOD("get_room_display_name"), &AkRoom3D::get_room_display_name);
 
 	ADD_PROPERTY(
 			PropertyInfo(Variant::OBJECT, "aux_bus", PROPERTY_HINT_NONE, "WwiseAuxBus"), "set_aux_bus", "get_aux_bus");
@@ -128,8 +129,8 @@ void AkRoom::_bind_methods()
 			PropertyInfo(Variant::FLOAT, "reverb_level", PROPERTY_HINT_NONE), "set_reverb_level", "get_reverb_level");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "transmission_loss", PROPERTY_HINT_NONE), "set_transmission_loss",
 			"get_transmission_loss");
-	ADD_PROPERTY(
-			PropertyInfo(Variant::NODE_PATH, "associated_geometry", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "AkGeometry"),
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "associated_geometry", PROPERTY_HINT_NODE_PATH_VALID_TYPES,
+						 "AkGeometry3D"),
 			"set_associated_geometry", "get_associated_geometry");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "room_tone_event", PROPERTY_HINT_NONE, "WwiseEvent"),
 			"set_room_tone_event", "get_room_tone_event");
@@ -143,13 +144,13 @@ void AkRoom::_bind_methods()
 			"set_distance_behavior", "get_distance_behavior");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enable_reverb_zone", PROPERTY_HINT_NONE), "set_enable_reverb_zone",
 			"get_enable_reverb_zone");
-	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "parent_room", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "AkRoom"),
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "parent_room", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "AkRoom3D"),
 			"set_parent_room", "get_parent_room");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "transition_region_width", PROPERTY_HINT_NONE),
 			"set_transition_region_width", "get_transition_region_width");
 }
 
-PackedStringArray AkRoom::_get_configuration_warnings() const
+PackedStringArray AkRoom3D::_get_configuration_warnings() const
 {
 	PackedStringArray warnings;
 
@@ -168,7 +169,7 @@ PackedStringArray AkRoom::_get_configuration_warnings() const
 		return warnings;
 	}
 
-	AkRoom* parent_room_node = get_parent_room_node();
+	AkRoom3D* parent_room_node = get_parent_room_node();
 
 	if (parent_room_node == this)
 	{
@@ -186,7 +187,7 @@ PackedStringArray AkRoom::_get_configuration_warnings() const
 	return warnings;
 }
 
-void AkRoom::_enter_tree()
+void AkRoom3D::_enter_tree()
 {
 	set_notify_transform(true);
 	room_sync_pending = true;
@@ -194,7 +195,7 @@ void AkRoom::_enter_tree()
 	AkAcousticsManager::register_room(this);
 }
 
-void AkRoom::_notification(int p_what)
+void AkRoom3D::_notification(int p_what)
 {
 	if (!is_inside_tree())
 	{
@@ -213,7 +214,7 @@ void AkRoom::_notification(int p_what)
 	}
 }
 
-void AkRoom::request_wwise_sync(bool p_room, bool p_reverb_zone, bool p_reset_retry)
+void AkRoom3D::request_wwise_sync(bool p_room, bool p_reverb_zone, bool p_reset_retry)
 {
 	room_sync_pending |= p_room;
 	reverb_zone_sync_pending |= p_reverb_zone;
@@ -225,14 +226,14 @@ void AkRoom::request_wwise_sync(bool p_room, bool p_reverb_zone, bool p_reset_re
 	}
 }
 
-bool AkRoom::is_available_for_portal() const
+bool AkRoom3D::is_available_for_portal() const
 {
 	if (Engine::get_singleton()->is_editor_hint())
 	{
 		return true;
 	}
 
-	const AkRoom* room = this;
+	const AkRoom3D* room = this;
 	HashSet<uint64_t> visited;
 
 	while (room)
@@ -254,7 +255,7 @@ bool AkRoom::is_available_for_portal() const
 	return true;
 }
 
-AkRoom::RoomSync AkRoom::sync_wwise_room()
+AkRoom3D::RoomSync AkRoom3D::sync_wwise_room()
 {
 	if (!room_sync_pending)
 	{
@@ -263,7 +264,7 @@ AkRoom::RoomSync AkRoom::sync_wwise_room()
 
 	Wwise* soundengine = Wwise::get_singleton();
 
-	AkGeometry* geometry = get_room_geometry();
+	AkGeometry3D* geometry = get_room_geometry();
 	const Object* instance = nullptr;
 
 	if (geometry || !associated_geometry.is_empty())
@@ -275,14 +276,14 @@ AkRoom::RoomSync AkRoom::sync_wwise_room()
 
 		if (geometry_sync_pending || !geometry->get_registered_geometry_instance())
 		{
-			const AkGeometry::SyncResult result = geometry->register_wwise_geometry();
+			const AkGeometry3D::SyncResult result = geometry->register_wwise_geometry();
 
-			if (result == AkGeometry::SyncResult::WAIT_FOR_CHANGE)
+			if (result == AkGeometry3D::SyncResult::WAIT_FOR_CHANGE)
 			{
 				return RoomSync::WAIT_FOR_CHANGE;
 			}
 
-			if (result == AkGeometry::SyncResult::RETRY)
+			if (result == AkGeometry3D::SyncResult::RETRY)
 			{
 				return RoomSync::RETRY;
 			}
@@ -314,7 +315,7 @@ AkRoom::RoomSync AkRoom::sync_wwise_room()
 	return RoomSync::SUCCESS;
 }
 
-AkRoom::ReverbZoneSync AkRoom::sync_wwise_reverb_zone(std::vector<uint64_t>& r_dependencies)
+AkRoom3D::ReverbZoneSync AkRoom3D::sync_wwise_reverb_zone(std::vector<uint64_t>& r_dependencies)
 {
 	if (!reverb_zone_sync_pending && (room_tone_started || room_tone_event.is_null()))
 	{
@@ -325,7 +326,7 @@ AkRoom::ReverbZoneSync AkRoom::sync_wwise_reverb_zone(std::vector<uint64_t>& r_d
 
 	if (reverb_zone_sync_pending)
 	{
-		AkRoom* parent = get_valid_reverb_zone_parent();
+		AkRoom3D* parent = get_valid_reverb_zone_parent();
 		if (enable_reverb_zone && parent && (!parent->room_registered || parent->room_sync_pending))
 		{
 			r_dependencies.push_back(parent->get_instance_id());
@@ -336,7 +337,7 @@ AkRoom::ReverbZoneSync AkRoom::sync_wwise_reverb_zone(std::vector<uint64_t>& r_d
 
 		if (enable_reverb_zone && (!reverb_zone_registered || parent_id != registered_reverb_zone_parent))
 		{
-			for (const AkRoom* ancestor = parent; ancestor; ancestor = ancestor->get_registered_reverb_zone_parent())
+			for (const AkRoom3D* ancestor = parent; ancestor; ancestor = ancestor->get_registered_reverb_zone_parent())
 			{
 				if (ancestor == this)
 				{
@@ -346,7 +347,7 @@ AkRoom::ReverbZoneSync AkRoom::sync_wwise_reverb_zone(std::vector<uint64_t>& r_d
 				r_dependencies.push_back(ancestor->get_instance_id());
 			}
 
-			if (!AkPortal::remove_portals_conflicting_with_reverb_zone(this, parent))
+			if (!AkPortal3D::remove_portals_conflicting_with_reverb_zone(this, parent))
 			{
 				return ReverbZoneSync::FAILED;
 			}
@@ -376,7 +377,7 @@ AkRoom::ReverbZoneSync AkRoom::sync_wwise_reverb_zone(std::vector<uint64_t>& r_d
 	return ReverbZoneSync::DONE;
 }
 
-void AkRoom::_exit_tree()
+void AkRoom3D::_exit_tree()
 {
 	AkAcousticsManager::unregister_room(this);
 	disconnect_containment_source();
@@ -409,17 +410,18 @@ void AkRoom::_exit_tree()
 	room_tone_started = false;
 }
 
-const AkRoom* AkRoom::get_registered_reverb_zone_parent() const
+const AkRoom3D* AkRoom3D::get_registered_reverb_zone_parent() const
 {
-	const AkRoom* parent = reverb_zone_registered
-			? Object::cast_to<AkRoom>(ObjectDB::get_instance(registered_reverb_zone_parent))
+	const AkRoom3D* parent = reverb_zone_registered
+			? Object::cast_to<AkRoom3D>(ObjectDB::get_instance(registered_reverb_zone_parent))
 			: nullptr;
 	return parent && parent->is_inside_tree() && parent->room_registered ? parent : nullptr;
 }
 
-const AkRoom* AkRoom::get_wwise_root_after_reverb_zone_change(const AkRoom* p_reverb_zone, const AkRoom* p_parent) const
+const AkRoom3D* AkRoom3D::get_wwise_root_after_reverb_zone_change(
+		const AkRoom3D* p_reverb_zone, const AkRoom3D* p_parent) const
 {
-	const AkRoom* room = this;
+	const AkRoom3D* room = this;
 
 	while (room)
 	{
@@ -440,7 +442,7 @@ const AkRoom* AkRoom::get_wwise_root_after_reverb_zone_change(const AkRoom* p_re
 	return nullptr;
 }
 
-void AkRoom::set_aux_bus(const Ref<WwiseAuxBus>& p_aux_bus)
+void AkRoom3D::set_aux_bus(const Ref<WwiseAuxBus>& p_aux_bus)
 {
 	aux_bus = p_aux_bus;
 	request_wwise_sync(true, false);
@@ -454,25 +456,25 @@ void AkRoom::set_aux_bus(const Ref<WwiseAuxBus>& p_aux_bus)
 #endif
 }
 
-Ref<WwiseAuxBus> AkRoom::get_aux_bus() const { return aux_bus; }
+Ref<WwiseAuxBus> AkRoom3D::get_aux_bus() const { return aux_bus; }
 
-void AkRoom::set_reverb_level(float p_reverb_level)
+void AkRoom3D::set_reverb_level(float p_reverb_level)
 {
 	reverb_level = p_reverb_level;
 	request_wwise_sync(true, false);
 }
 
-float AkRoom::get_reverb_level() const { return reverb_level; }
+float AkRoom3D::get_reverb_level() const { return reverb_level; }
 
-void AkRoom::set_transmission_loss(float p_transmission_loss)
+void AkRoom3D::set_transmission_loss(float p_transmission_loss)
 {
 	transmission_loss = p_transmission_loss;
 	request_wwise_sync(true, false);
 }
 
-float AkRoom::get_transmission_loss() const { return transmission_loss; }
+float AkRoom3D::get_transmission_loss() const { return transmission_loss; }
 
-void AkRoom::set_associated_geometry(const NodePath& p_associated_geometry)
+void AkRoom3D::set_associated_geometry(const NodePath& p_associated_geometry)
 {
 	if (associated_geometry != p_associated_geometry)
 	{
@@ -483,9 +485,9 @@ void AkRoom::set_associated_geometry(const NodePath& p_associated_geometry)
 	}
 }
 
-NodePath AkRoom::get_associated_geometry() const { return associated_geometry; }
+NodePath AkRoom3D::get_associated_geometry() const { return associated_geometry; }
 
-void AkRoom::set_room_tone_event(const Ref<WwiseEvent>& p_room_tone_event)
+void AkRoom3D::set_room_tone_event(const Ref<WwiseEvent>& p_room_tone_event)
 {
 	room_tone_event = p_room_tone_event;
 	request_wwise_sync(true, false);
@@ -496,25 +498,25 @@ void AkRoom::set_room_tone_event(const Ref<WwiseEvent>& p_room_tone_event)
 #endif
 }
 
-Ref<WwiseEvent> AkRoom::get_room_tone_event() const { return room_tone_event; }
+Ref<WwiseEvent> AkRoom3D::get_room_tone_event() const { return room_tone_event; }
 
-void AkRoom::set_aux_send_level_to_self(float p_aux_send_level_to_self)
+void AkRoom3D::set_aux_send_level_to_self(float p_aux_send_level_to_self)
 {
 	aux_send_level_to_self = p_aux_send_level_to_self;
 	request_wwise_sync(true, false);
 }
 
-float AkRoom::get_aux_send_level_to_self() const { return aux_send_level_to_self; }
+float AkRoom3D::get_aux_send_level_to_self() const { return aux_send_level_to_self; }
 
-void AkRoom::set_keep_registered(bool p_keep_registered)
+void AkRoom3D::set_keep_registered(bool p_keep_registered)
 {
 	keep_registered = p_keep_registered;
 	request_wwise_sync(true, false);
 }
 
-bool AkRoom::get_keep_registered() const { return keep_registered; }
+bool AkRoom3D::get_keep_registered() const { return keep_registered; }
 
-void AkRoom::set_room_priority(float p_room_priority)
+void AkRoom3D::set_room_priority(float p_room_priority)
 {
 	if (room_priority != p_room_priority)
 	{
@@ -523,17 +525,17 @@ void AkRoom::set_room_priority(float p_room_priority)
 	}
 }
 
-float AkRoom::get_room_priority() const { return room_priority; }
+float AkRoom3D::get_room_priority() const { return room_priority; }
 
-void AkRoom::set_distance_behavior(AkUtils::AkRoomDistanceBehavior p_distance_behavior)
+void AkRoom3D::set_distance_behavior(AkUtils::AkRoomDistanceBehavior p_distance_behavior)
 {
 	distance_behavior = p_distance_behavior;
 	request_wwise_sync(true, false);
 }
 
-AkUtils::AkRoomDistanceBehavior AkRoom::get_distance_behavior() const { return distance_behavior; }
+AkUtils::AkRoomDistanceBehavior AkRoom3D::get_distance_behavior() const { return distance_behavior; }
 
-void AkRoom::set_enable_reverb_zone(bool p_enable)
+void AkRoom3D::set_enable_reverb_zone(bool p_enable)
 {
 	if (enable_reverb_zone == p_enable)
 	{
@@ -554,9 +556,9 @@ void AkRoom::set_enable_reverb_zone(bool p_enable)
 	}
 }
 
-bool AkRoom::get_enable_reverb_zone() const { return enable_reverb_zone; }
+bool AkRoom3D::get_enable_reverb_zone() const { return enable_reverb_zone; }
 
-void AkRoom::set_parent_room(const NodePath& p_parent_room)
+void AkRoom3D::set_parent_room(const NodePath& p_parent_room)
 {
 	if (parent_room == p_parent_room)
 	{
@@ -580,9 +582,9 @@ void AkRoom::set_parent_room(const NodePath& p_parent_room)
 	}
 }
 
-NodePath AkRoom::get_parent_room() const { return parent_room; }
+NodePath AkRoom3D::get_parent_room() const { return parent_room; }
 
-void AkRoom::set_transition_region_width(float p_width)
+void AkRoom3D::set_transition_region_width(float p_width)
 {
 	transition_region_width = p_width;
 	request_wwise_sync(false, true);
@@ -595,22 +597,22 @@ void AkRoom::set_transition_region_width(float p_width)
 #endif
 }
 
-float AkRoom::get_transition_region_width() const { return transition_region_width; }
+float AkRoom3D::get_transition_region_width() const { return transition_region_width; }
 
-AkRoom* AkRoom::get_parent_room_node() const
+AkRoom3D* AkRoom3D::get_parent_room_node() const
 {
-	return parent_room.is_empty() ? nullptr : Object::cast_to<AkRoom>(get_node_or_null(parent_room));
+	return parent_room.is_empty() ? nullptr : Object::cast_to<AkRoom3D>(get_node_or_null(parent_room));
 }
 
-AkRoom* AkRoom::get_valid_reverb_zone_parent() const
+AkRoom3D* AkRoom3D::get_valid_reverb_zone_parent() const
 {
-	AkRoom* parent = get_parent_room_node();
+	AkRoom3D* parent = get_parent_room_node();
 	return parent && parent->is_inside_tree() && parent != this && !is_a_parent_of(parent) ? parent : nullptr;
 }
 
-bool AkRoom::update_reverb_zone_parent_path()
+bool AkRoom3D::update_reverb_zone_parent_path()
 {
-	const AkRoom* resolved = get_parent_room_node();
+	const AkRoom3D* resolved = get_parent_room_node();
 	const ObjectID resolved_id = resolved ? ObjectID(resolved->get_instance_id()) : ObjectID();
 	const bool changed = std::exchange(resolved_reverb_zone_parent, resolved_id) != resolved_id;
 
@@ -619,25 +621,25 @@ bool AkRoom::update_reverb_zone_parent_path()
 		return changed;
 	}
 
-	const AkRoom* parent = get_valid_reverb_zone_parent();
+	const AkRoom3D* parent = get_valid_reverb_zone_parent();
 
 	return (parent ? ObjectID(parent->get_instance_id()) : ObjectID()) != registered_reverb_zone_parent;
 }
 
-AkGeometry* AkRoom::get_room_geometry() const
+AkGeometry3D* AkRoom3D::get_room_geometry() const
 {
-	if (auto* volume = Object::cast_to<AkAcousticVolume>(get_parent()))
+	if (auto* volume = Object::cast_to<AkAcousticVolume3D>(get_parent()))
 	{
 		return volume->get_geometry_child();
 	}
 
 	return associated_geometry.is_empty() ? nullptr
-										  : Object::cast_to<AkGeometry>(get_node_or_null(associated_geometry));
+										  : Object::cast_to<AkGeometry3D>(get_node_or_null(associated_geometry));
 }
 
-Node3D* AkRoom::get_containment_source() const
+Node3D* AkRoom3D::get_containment_source() const
 {
-	if (auto* volume = Object::cast_to<AkAcousticVolume>(get_parent()))
+	if (auto* volume = Object::cast_to<AkAcousticVolume3D>(get_parent()))
 	{
 		return volume;
 	}
@@ -650,7 +652,7 @@ Node3D* AkRoom::get_containment_source() const
 	return nullptr;
 }
 
-std::vector<AkRoom::ContainmentPart> AkRoom::get_containment_parts(Node3D* p_source) const
+std::vector<AkRoom3D::ContainmentPart> AkRoom3D::get_containment_parts(Node3D* p_source) const
 {
 	std::vector<ContainmentPart> parts;
 	const auto add_shape = [&parts](CollisionShape3D* shape, const Transform3D& transform)
@@ -686,10 +688,10 @@ std::vector<AkRoom::ContainmentPart> AkRoom::get_containment_parts(Node3D* p_sou
 	return parts;
 }
 
-void AkRoom::watch_containment_source()
+void AkRoom3D::watch_containment_source()
 {
 	Node3D* source = get_containment_source();
-	AkGeometry* geometry = get_room_geometry();
+	AkGeometry3D* geometry = get_room_geometry();
 
 	if (geometry && !geometry->is_inside_tree())
 	{
@@ -732,7 +734,7 @@ void AkRoom::watch_containment_source()
 	}
 }
 
-void AkRoom::connect_containment_source(Node3D* p_source, AkGeometry* p_geometry)
+void AkRoom3D::connect_containment_source(Node3D* p_source, AkGeometry3D* p_geometry)
 {
 	const auto connect = [this](Node* p_node, const StringName& p_signal, const Callable& p_callback)
 	{
@@ -742,11 +744,11 @@ void AkRoom::connect_containment_source(Node3D* p_source, AkGeometry* p_geometry
 		}
 	};
 
-	const Callable check = callable_mp(this, &AkRoom::queue_containment_check);
+	const Callable check = callable_mp(this, &AkRoom3D::queue_containment_check);
 
-	if (auto* volume = Object::cast_to<AkAcousticVolume>(p_source))
+	if (auto* volume = Object::cast_to<AkAcousticVolume3D>(p_source))
 	{
-		connect(volume, "box_changed", callable_mp(this, &AkRoom::on_volume_bounds_changed));
+		connect(volume, "box_changed", callable_mp(this, &AkRoom3D::on_volume_bounds_changed));
 		connect(volume, "child_order_changed", check);
 		connect(volume, "_acoustic_source_changed", check);
 	}
@@ -763,33 +765,33 @@ void AkRoom::connect_containment_source(Node3D* p_source, AkGeometry* p_geometry
 	{
 		connect(p_geometry, "tree_exited", check);
 		connect(p_geometry, "_acoustic_source_changed", check);
-		connect(p_geometry, "_acoustic_geometry_refreshed", callable_mp(this, &AkRoom::on_geometry_refreshed));
+		connect(p_geometry, "_acoustic_geometry_refreshed", callable_mp(this, &AkRoom3D::on_geometry_refreshed));
 		p_geometry->update_acoustic_transform_notifications();
 	}
 }
 
-void AkRoom::disconnect_containment_source()
+void AkRoom3D::disconnect_containment_source()
 {
 	for (const auto& [id, signal] : source_connections)
 	{
 		if (auto* node = ObjectDB::get_instance(id))
 		{
-			Callable callback = callable_mp(this, &AkRoom::queue_containment_check);
+			Callable callback = callable_mp(this, &AkRoom3D::queue_containment_check);
 
 			if (signal == StringName("box_changed"))
 			{
-				callback = callable_mp(this, &AkRoom::on_volume_bounds_changed);
+				callback = callable_mp(this, &AkRoom3D::on_volume_bounds_changed);
 			}
 			else if (signal == StringName("_acoustic_geometry_refreshed"))
 			{
-				callback = callable_mp(this, &AkRoom::on_geometry_refreshed);
+				callback = callable_mp(this, &AkRoom3D::on_geometry_refreshed);
 			}
 
 			node->disconnect(signal, callback);
 
 			if (signal == StringName("_acoustic_source_changed"))
 			{
-				if (auto* geometry = Object::cast_to<AkGeometry>(node))
+				if (auto* geometry = Object::cast_to<AkGeometry3D>(node))
 				{
 					geometry->update_acoustic_transform_notifications();
 				}
@@ -799,7 +801,7 @@ void AkRoom::disconnect_containment_source()
 	source_connections.clear();
 }
 
-void AkRoom::queue_containment_check()
+void AkRoom3D::queue_containment_check()
 {
 	if (is_inside_tree())
 	{
@@ -807,9 +809,9 @@ void AkRoom::queue_containment_check()
 	}
 }
 
-void AkRoom::on_volume_bounds_changed() { request_wwise_sync(true, false, true); }
+void AkRoom3D::on_volume_bounds_changed() { request_wwise_sync(true, false, true); }
 
-void AkRoom::on_geometry_refreshed()
+void AkRoom3D::on_geometry_refreshed()
 {
 	if (room_sync_pending)
 	{
@@ -817,7 +819,7 @@ void AkRoom::on_geometry_refreshed()
 	}
 }
 
-bool AkRoom::needs_containment_poll() const
+bool AkRoom3D::needs_containment_poll() const
 {
 	Object* source = ObjectDB::get_instance(watched_source_id);
 
@@ -825,12 +827,12 @@ bool AkRoom::needs_containment_poll() const
 			(Object::cast_to<MeshInstance3D>(source) && !source->has_signal("mesh_changed"));
 }
 
-bool AkRoom::has_unresolved_containment_source() const
+bool AkRoom3D::has_unresolved_containment_source() const
 {
 	return watched_geometry_id == 0 && !associated_geometry.is_empty();
 }
 
-void AkRoom::update_containment_inputs(Node3D* p_source, const std::vector<ContainmentPart>& p_parts) const
+void AkRoom3D::update_containment_inputs(Node3D* p_source, const std::vector<ContainmentPart>& p_parts) const
 {
 	if (containment_source_id != p_source->get_instance_id() || containment_parts != p_parts)
 	{
@@ -838,7 +840,7 @@ void AkRoom::update_containment_inputs(Node3D* p_source, const std::vector<Conta
 		containment_source_id = p_source->get_instance_id();
 		containment_parts = p_parts;
 
-		const Callable callback = callable_mp(const_cast<AkRoom*>(this), &AkRoom::invalidate_containment_cache);
+		const Callable callback = callable_mp(const_cast<AkRoom3D*>(this), &AkRoom3D::invalidate_containment_cache);
 
 		for (const auto& part : containment_parts)
 		{
@@ -850,7 +852,7 @@ void AkRoom::update_containment_inputs(Node3D* p_source, const std::vector<Conta
 	}
 }
 
-bool AkRoom::update_containment_cache(Node3D* p_source) const
+bool AkRoom3D::update_containment_cache(Node3D* p_source) const
 {
 	update_containment_inputs(p_source, get_containment_parts(p_source));
 
@@ -870,16 +872,16 @@ bool AkRoom::update_containment_cache(Node3D* p_source) const
 	return !containment_faces.triangles.is_empty();
 }
 
-void AkRoom::invalidate_containment_cache()
+void AkRoom3D::invalidate_containment_cache()
 {
 	containment_dirty = true;
 	geometry_sync_pending = true;
 	request_wwise_sync(true, false, true);
 }
 
-void AkRoom::clear_containment_cache() const
+void AkRoom3D::clear_containment_cache() const
 {
-	const Callable callback = callable_mp(const_cast<AkRoom*>(this), &AkRoom::invalidate_containment_cache);
+	const Callable callback = callable_mp(const_cast<AkRoom3D*>(this), &AkRoom3D::invalidate_containment_cache);
 
 	for (const auto& part : containment_parts)
 	{
@@ -895,7 +897,7 @@ void AkRoom::clear_containment_cache() const
 	containment_dirty = true;
 }
 
-std::optional<AABB> AkRoom::get_portal_query_bounds() const
+std::optional<AABB> AkRoom3D::get_portal_query_bounds() const
 {
 	Node3D* source = get_containment_source();
 
@@ -914,7 +916,7 @@ std::optional<AABB> AkRoom::get_portal_query_bounds() const
 	const auto world_bounds = [&transform](const AABB& bounds)
 	{ return transform.xform(bounds.grow(ROOM_BOUNDARY_EPSILON)); };
 
-	if (auto* volume = Object::cast_to<AkAcousticVolume>(source))
+	if (auto* volume = Object::cast_to<AkAcousticVolume3D>(source))
 	{
 		const Vector3 size = volume->get_box_size();
 		return world_bounds(AABB(volume->get_box_center() - size * 0.5, size));
@@ -964,7 +966,7 @@ std::optional<AABB> AkRoom::get_portal_query_bounds() const
 	return std::nullopt;
 }
 
-bool AkRoom::has_effect_on_location(const Vector3& p_world_point) const
+bool AkRoom3D::has_effect_on_location(const Vector3& p_world_point) const
 {
 	if (!is_inside_tree())
 	{
@@ -987,7 +989,7 @@ bool AkRoom::has_effect_on_location(const Vector3& p_world_point) const
 
 	const Vector3 point = transform.affine_inverse().xform(p_world_point);
 
-	if (auto* volume = Object::cast_to<AkAcousticVolume>(source))
+	if (auto* volume = Object::cast_to<AkAcousticVolume3D>(source))
 	{
 		return inside_room_box(point - volume->get_box_center(), volume->get_box_size() * 0.5);
 	}
@@ -1033,9 +1035,9 @@ bool AkRoom::has_effect_on_location(const Vector3& p_world_point) const
 			inside_room_triangles(point, containment_faces);
 }
 
-AkRoom* AkRoom::get_root_room() const
+AkRoom3D* AkRoom3D::get_root_room() const
 {
-	const AkRoom* room = this;
+	const AkRoom3D* room = this;
 	HashSet<uint64_t> visited;
 
 	while (room && room->enable_reverb_zone)
@@ -1049,10 +1051,10 @@ AkRoom* AkRoom::get_root_room() const
 		room = room->get_parent_room_node();
 	}
 
-	return const_cast<AkRoom*>(room);
+	return const_cast<AkRoom3D*>(room);
 }
 
-Vector3 AkRoom::get_room_world_center() const
+Vector3 AkRoom3D::get_room_world_center() const
 {
 	if (!is_inside_tree())
 	{
@@ -1063,7 +1065,7 @@ Vector3 AkRoom::get_room_world_center() const
 	{
 		const Transform3D transform = source->get_global_transform();
 
-		if (auto* volume = Object::cast_to<AkAcousticVolume>(source))
+		if (auto* volume = Object::cast_to<AkAcousticVolume3D>(source))
 		{
 			return transform.xform(volume->get_box_center());
 		}
@@ -1077,9 +1079,9 @@ Vector3 AkRoom::get_room_world_center() const
 	return get_global_position();
 }
 
-String AkRoom::get_room_display_name() const
+String AkRoom3D::get_room_display_name() const
 {
-	if (const auto* volume = Object::cast_to<AkAcousticVolume>(get_parent()))
+	if (const auto* volume = Object::cast_to<AkAcousticVolume3D>(get_parent()))
 	{
 		return volume->get_name();
 	}
@@ -1087,7 +1089,7 @@ String AkRoom::get_room_display_name() const
 	return get_name();
 }
 
-bool AkRoom::is_a_parent_of(const AkRoom* p_room) const
+bool AkRoom3D::is_a_parent_of(const AkRoom3D* p_room) const
 {
 	HashSet<uint64_t> visited;
 	while (p_room && p_room->enable_reverb_zone)

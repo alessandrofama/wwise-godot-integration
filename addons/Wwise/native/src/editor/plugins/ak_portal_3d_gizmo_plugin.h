@@ -13,12 +13,12 @@ class EditorUndoRedoManager;
 
 using namespace godot;
 
-class AkPortal;
-class AkRoom;
+class AkPortal3D;
+class AkRoom3D;
 
-class AkPortalGizmoPlugin : public EditorNode3DGizmoPlugin
+class AkPortal3DGizmoPlugin : public EditorNode3DGizmoPlugin
 {
-	GDCLASS(AkPortalGizmoPlugin, EditorNode3DGizmoPlugin);
+	GDCLASS(AkPortal3DGizmoPlugin, EditorNode3DGizmoPlugin);
 
 protected:
 	static void _bind_methods() {}
@@ -40,13 +40,13 @@ private:
 	HandleDrag drag;
 	EditorUndoRedoManager* undo_redo = nullptr;
 	std::unordered_map<uint64_t, std::array<ObjectID, 4>> portal_labels;
-	void update_portal_labels(AkPortal* p_portal, AkRoom* p_front_room, AkRoom* p_back_room);
+	void update_portal_labels(AkPortal3D* p_portal, AkRoom3D* p_front_room, AkRoom3D* p_back_room);
 	void hide_portal_labels(uint64_t p_portal_id);
 	void remove_portal_labels(uint64_t p_portal_id);
 
 public:
-	AkPortalGizmoPlugin();
-	~AkPortalGizmoPlugin();
+	AkPortal3DGizmoPlugin();
+	~AkPortal3DGizmoPlugin();
 	void set_undo_redo_manager(EditorUndoRedoManager* p_undo_redo);
 
 	bool _has_gizmo(Node3D* p_node) const override;

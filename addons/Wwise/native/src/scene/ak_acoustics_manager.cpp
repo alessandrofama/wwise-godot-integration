@@ -1,7 +1,7 @@
 #include "ak_acoustics_manager.h"
 
-#include "ak_portal.h"
-#include "ak_room.h"
+#include "ak_portal_3d.h"
+#include "ak_room_3d.h"
 #include "core/wwise_gdextension.h"
 #include <algorithm>
 #include <godot_cpp/classes/engine.hpp>
@@ -119,7 +119,7 @@ void AkAcousticsManager::on_tree_changed()
 	work.source_paths_changed = true;
 }
 
-void AkAcousticsManager::register_room(AkRoom* p_room)
+void AkAcousticsManager::register_room(AkRoom3D* p_room)
 {
 	auto& work = trees[p_room->get_tree()];
 	const uint64_t id = p_room->get_instance_id();
@@ -131,7 +131,7 @@ void AkAcousticsManager::register_room(AkRoom* p_room)
 	work.changed_rooms.insert(id);
 }
 
-void AkAcousticsManager::unregister_room(AkRoom* p_room)
+void AkAcousticsManager::unregister_room(AkRoom3D* p_room)
 {
 	const SceneTree* tree = p_room->get_tree();
 	auto& work = trees.at(tree);
@@ -150,14 +150,14 @@ void AkAcousticsManager::unregister_room(AkRoom* p_room)
 	discard_if_unused(tree);
 }
 
-void AkAcousticsManager::register_portal(AkPortal* p_portal)
+void AkAcousticsManager::register_portal(AkPortal3D* p_portal)
 {
 	auto& work = trees[p_portal->get_tree()];
 	work.portals.insert(p_portal->get_instance_id());
 	work.portal_updates.insert(p_portal->get_instance_id());
 }
 
-void AkAcousticsManager::unregister_portal(AkPortal* p_portal)
+void AkAcousticsManager::unregister_portal(AkPortal3D* p_portal)
 {
 	const SceneTree* tree = p_portal->get_tree();
 	auto& work = trees.at(tree);
@@ -178,7 +178,7 @@ void AkAcousticsManager::unregister_portal(AkPortal* p_portal)
 	discard_if_unused(tree);
 }
 
-void AkAcousticsManager::queue_room(AkRoom* p_room, bool p_reset_retry)
+void AkAcousticsManager::queue_room(AkRoom3D* p_room, bool p_reset_retry)
 {
 	auto it = trees.find(p_room->get_tree());
 	const uint64_t id = p_room->get_instance_id();
@@ -195,7 +195,7 @@ void AkAcousticsManager::queue_room(AkRoom* p_room, bool p_reset_retry)
 	}
 }
 
-void AkAcousticsManager::queue_source(AkRoom* p_room)
+void AkAcousticsManager::queue_source(AkRoom3D* p_room)
 {
 	auto it = trees.find(p_room->get_tree());
 
@@ -205,7 +205,7 @@ void AkAcousticsManager::queue_source(AkRoom* p_room)
 	}
 }
 
-void AkAcousticsManager::queue_portal(AkPortal* p_portal)
+void AkAcousticsManager::queue_portal(AkPortal3D* p_portal)
 {
 	auto it = trees.find(p_portal->get_tree());
 
@@ -225,7 +225,7 @@ void AkAcousticsManager::notify_room_paths_changed(const SceneTree* p_tree)
 	}
 }
 
-void AkAcousticsManager::notify_room_changed(AkRoom* p_room)
+void AkAcousticsManager::notify_room_changed(AkRoom3D* p_room)
 {
 	auto it = trees.find(p_room->get_tree());
 
@@ -280,7 +280,7 @@ void AkAcousticsManager::queue_portals_affected_by_rooms(const SceneTree* p_tree
 			continue;
 		}
 
-		auto* reverb_zone = resolve_acoustic_node<AkRoom>(id, p_tree);
+		auto* reverb_zone = resolve_acoustic_node<AkRoom3D>(id, p_tree);
 		HashSet<uint64_t> visited;
 
 		while (reverb_zone && reverb_zone->enable_reverb_zone && !visited.has(reverb_zone->get_instance_id()))
@@ -300,7 +300,7 @@ void AkAcousticsManager::queue_portals_affected_by_rooms(const SceneTree* p_tree
 
 	for (uint64_t id : affected)
 	{
-		auto* room = resolve_acoustic_node<AkRoom>(id, p_tree);
+		auto* room = resolve_acoustic_node<AkRoom3D>(id, p_tree);
 		if (room && room->is_available_for_portal())
 		{
 			if (auto room_bounds = room->get_portal_query_bounds())
@@ -312,7 +312,7 @@ void AkAcousticsManager::queue_portals_affected_by_rooms(const SceneTree* p_tree
 
 	for (uint64_t id : p_work.portals)
 	{
-		auto* portal = resolve_acoustic_node<AkPortal>(id, p_tree);
+		auto* portal = resolve_acoustic_node<AkPortal3D>(id, p_tree);
 		if (!portal || portal->rooms_need_update)
 		{
 			continue;
@@ -382,7 +382,7 @@ void AkAcousticsManager::_process(double p_delta)
 	{
 		for (uint64_t id : work.rooms)
 		{
-			auto* room = resolve_acoustic_node<AkRoom>(id, tree);
+			auto* room = resolve_acoustic_node<AkRoom3D>(id, tree);
 
 			if (!room || !room->enable_reverb_zone)
 			{
@@ -412,7 +412,7 @@ void AkAcousticsManager::_process(double p_delta)
 
 	for (uint64_t id : sources)
 	{
-		if (auto* room = resolve_acoustic_node<AkRoom>(id, tree))
+		if (auto* room = resolve_acoustic_node<AkRoom3D>(id, tree))
 		{
 			room->watch_containment_source();
 			work.source_checks.cancel(id);
@@ -440,7 +440,7 @@ void AkAcousticsManager::_process(double p_delta)
 
 		for (uint64_t id : rooms)
 		{
-			auto* room = resolve_acoustic_node<AkRoom>(id, tree);
+			auto* room = resolve_acoustic_node<AkRoom3D>(id, tree);
 
 			if (!room || work.room_retries.contains(id))
 			{
@@ -455,15 +455,15 @@ void AkAcousticsManager::_process(double p_delta)
 			}
 
 			const bool was_pending = room->room_sync_pending;
-			const AkRoom::RoomSync result = room->sync_wwise_room();
+			const AkRoom3D::RoomSync result = room->sync_wwise_room();
 
-			if (result == AkRoom::RoomSync::RETRY)
+			if (result == AkRoom3D::RoomSync::RETRY)
 			{
 				schedule_room_retry(id, Work::RetryPhase::ROOM);
 				continue;
 			}
 
-			if (result == AkRoom::RoomSync::WAIT_FOR_CHANGE)
+			if (result == AkRoom3D::RoomSync::WAIT_FOR_CHANGE)
 			{
 				work.room_retry_states[id] = { Work::RetryPhase::ROOM, 0, true };
 				continue;
@@ -486,7 +486,7 @@ void AkAcousticsManager::_process(double p_delta)
 		{
 			for (uint64_t id : reverb_zones)
 			{
-				auto* room = resolve_acoustic_node<AkRoom>(id, tree);
+				auto* room = resolve_acoustic_node<AkRoom3D>(id, tree);
 
 				if (!room || room->room_sync_pending)
 				{
@@ -498,12 +498,12 @@ void AkAcousticsManager::_process(double p_delta)
 				std::vector<uint64_t> dependencies;
 				const auto result = room->sync_wwise_reverb_zone(dependencies);
 
-				if (result == AkRoom::ReverbZoneSync::WAITING)
+				if (result == AkRoom3D::ReverbZoneSync::WAITING)
 				{
 					work.room_retry_states.erase(id);
 					work.waiting_reverb_zones.emplace(id, std::move(dependencies));
 				}
-				else if (result == AkRoom::ReverbZoneSync::FAILED)
+				else if (result == AkRoom3D::ReverbZoneSync::FAILED)
 				{
 					schedule_room_retry(id, Work::RetryPhase::REVERB_ZONE);
 				}
@@ -536,7 +536,7 @@ void AkAcousticsManager::_process(double p_delta)
 
 	for (uint64_t id : portals)
 	{
-		auto* portal = resolve_acoustic_node<AkPortal>(id, tree);
+		auto* portal = resolve_acoustic_node<AkPortal3D>(id, tree);
 
 		if (!portal)
 		{
@@ -572,7 +572,7 @@ void AkAcousticsManager::_process(double p_delta)
 	{
 		for (uint64_t id : portals)
 		{
-			auto* portal = resolve_acoustic_node<AkPortal>(id, tree);
+			auto* portal = resolve_acoustic_node<AkPortal3D>(id, tree);
 
 			if (portal && portal->portal_needs_update)
 			{

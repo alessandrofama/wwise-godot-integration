@@ -1,8 +1,8 @@
 #include "ak_editor_plugin.h"
-#include "scene/ak_acoustic_volume.h"
+#include "scene/ak_acoustic_volume_3d.h"
 #include "scene/ak_acoustics_manager.h"
-#include "scene/ak_geometry.h"
-#include "scene/ak_portal.h"
+#include "scene/ak_geometry_3d.h"
+#include "scene/ak_portal_3d.h"
 #include <godot_cpp/classes/editor_interface.hpp>
 #include <godot_cpp/classes/editor_selection.hpp>
 
@@ -16,8 +16,8 @@ void AkEditorPlugin::_on_editor_selection_changed()
 		for (int i = 0; i < selection.size(); ++i)
 		{
 			Object* node = selection[i];
-			if (Object::cast_to<AkAcousticVolume>(node) || Object::cast_to<AkGeometry>(node) ||
-					Object::cast_to<AkPortal>(node))
+			if (Object::cast_to<AkAcousticVolume3D>(node) || Object::cast_to<AkGeometry3D>(node) ||
+					Object::cast_to<AkPortal3D>(node))
 			{
 				selected_nodes.insert(node->get_instance_id());
 			}
@@ -35,17 +35,17 @@ void AkEditorPlugin::_on_editor_selection_changed()
 
 			Object* node = ObjectDB::get_instance(id);
 
-			if (auto* geometry = Object::cast_to<AkGeometry>(node))
+			if (auto* geometry = Object::cast_to<AkGeometry3D>(node))
 			{
-				if (auto* volume = AkAcousticVolumeGizmoPlugin::get_geometry_volume(geometry))
+				if (auto* volume = AkAcousticVolume3DGizmoPlugin::get_geometry_volume(geometry))
 				{
 					volume->update_gizmos();
 					geometry->update_gizmos();
 				}
 			}
-			else if (auto* volume = Object::cast_to<AkAcousticVolume>(node))
+			else if (auto* volume = Object::cast_to<AkAcousticVolume3D>(node))
 			{
-				const AkGeometry* geometry = volume->get_geometry_child();
+				const AkGeometry3D* geometry = volume->get_geometry_child();
 
 				if (!geometry || !p_selection.contains(geometry->get_instance_id()) ||
 						!p_other_selection.contains(geometry->get_instance_id()))
@@ -53,7 +53,7 @@ void AkEditorPlugin::_on_editor_selection_changed()
 					volume->update_gizmos();
 				}
 			}
-			else if (auto* portal = Object::cast_to<AkPortal>(node))
+			else if (auto* portal = Object::cast_to<AkPortal3D>(node))
 			{
 				portal->update_gizmos();
 			}

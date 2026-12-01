@@ -4,7 +4,7 @@
 #include "core/utils.h"
 #include "core/wwise_gdextension.h"
 #include "scene/ak_event.h"
-#include "scene/ak_geometry.h"
+#include "scene/ak_geometry_3d.h"
 #include "scene/ak_geometry_source.h"
 #include "scene/ak_listener.h"
 #include <godot_cpp/core/object_id.hpp>
@@ -17,9 +17,9 @@
 
 using namespace godot;
 
-class AkRoom : public Node3D
+class AkRoom3D : public Node3D
 {
-	GDCLASS(AkRoom, Node3D);
+	GDCLASS(AkRoom3D, Node3D);
 
 protected:
 	static void _bind_methods();
@@ -84,12 +84,12 @@ private:
 	NodePath parent_room{};
 	float transition_region_width{ 1.0f };
 
-	AkRoom* get_parent_room_node() const;
-	AkGeometry* get_room_geometry() const;
+	AkRoom3D* get_parent_room_node() const;
+	AkGeometry3D* get_room_geometry() const;
 	Node3D* get_containment_source() const;
 	std::vector<ContainmentPart> get_containment_parts(Node3D* p_source) const;
 	void watch_containment_source();
-	void connect_containment_source(Node3D* p_source, AkGeometry* p_geometry);
+	void connect_containment_source(Node3D* p_source, AkGeometry3D* p_geometry);
 	void disconnect_containment_source();
 	void queue_containment_check();
 	void on_volume_bounds_changed();
@@ -100,14 +100,14 @@ private:
 	bool update_containment_cache(Node3D* p_source) const;
 	void invalidate_containment_cache();
 	void clear_containment_cache() const;
-	bool is_a_parent_of(const AkRoom* p_room) const;
+	bool is_a_parent_of(const AkRoom3D* p_room) const;
 	void request_wwise_sync(bool p_room, bool p_reverb_zone, bool p_reset_retry = true);
-	AkRoom* get_valid_reverb_zone_parent() const;
+	AkRoom3D* get_valid_reverb_zone_parent() const;
 	bool update_reverb_zone_parent_path();
 	std::optional<AABB> get_portal_query_bounds() const;
 	RoomSync sync_wwise_room();
 	ReverbZoneSync sync_wwise_reverb_zone(std::vector<uint64_t>& r_dependencies);
-	const AkRoom* get_registered_reverb_zone_parent() const;
+	const AkRoom3D* get_registered_reverb_zone_parent() const;
 
 public:
 	virtual PackedStringArray _get_configuration_warnings() const override;
@@ -116,8 +116,9 @@ public:
 
 	bool has_effect_on_location(const Vector3& p_world_point) const;
 	bool is_available_for_portal() const;
-	const AkRoom* get_wwise_root_after_reverb_zone_change(const AkRoom* p_reverb_zone, const AkRoom* p_parent) const;
-	AkRoom* get_root_room() const;
+	const AkRoom3D* get_wwise_root_after_reverb_zone_change(
+			const AkRoom3D* p_reverb_zone, const AkRoom3D* p_parent) const;
+	AkRoom3D* get_root_room() const;
 	Vector3 get_room_world_center() const;
 	String get_room_display_name() const;
 

@@ -10,11 +10,11 @@
 
 using namespace godot;
 
-class AkRoom;
+class AkRoom3D;
 
-class AkPortal : public Node3D
+class AkPortal3D : public Node3D
 {
-	GDCLASS(AkPortal, Node3D);
+	GDCLASS(AkPortal3D, Node3D);
 
 protected:
 	static void _bind_methods();
@@ -22,7 +22,7 @@ protected:
 
 private:
 	friend class AkAcousticsManager;
-	friend class AkRoom;
+	friend class AkRoom3D;
 
 	enum class Placement
 	{
@@ -53,14 +53,14 @@ private:
 
 	bool has_valid_transform() const;
 	Placement get_placement() const;
-	AkRoom* resolve_room(ObjectID p_room_id) const;
+	AkRoom3D* resolve_room(ObjectID p_room_id) const;
 	void find_connected_rooms(const Transform3D& p_transform, real_t p_half_depth);
 	bool has_room_query_point_in(const std::vector<AABB>& p_bounds) const;
 	bool has_moved_since_room_query() const;
 	void refresh_connected_rooms();
 	void queue_update();
 	bool sync_wwise_portal();
-	static bool remove_portals_conflicting_with_reverb_zone(const AkRoom* p_reverb_zone, const AkRoom* p_parent);
+	static bool remove_portals_conflicting_with_reverb_zone(const AkRoom3D* p_reverb_zone, const AkRoom3D* p_parent);
 
 public:
 	void _enter_tree() override;
@@ -88,9 +88,9 @@ public:
 	float get_adjacent_room_bleed() const;
 
 	bool is_portal_placement_valid() const;
-	AkRoom* get_front_room() const;
-	AkRoom* get_back_room() const;
-	AkRoom* get_opposite_room(const AkRoom* p_room) const;
+	AkRoom3D* get_front_room() const;
+	AkRoom3D* get_back_room() const;
+	AkRoom3D* get_opposite_room(const AkRoom3D* p_room) const;
 	Vector3 get_world_extent() const;
 	Transform3D get_portal_world_transform() const;
 	void update_connected_rooms();

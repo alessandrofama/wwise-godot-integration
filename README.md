@@ -12,7 +12,7 @@ Welcome! This repository provides an integration of [Audiokinetic's Wwise audio 
 * Multi-platform builds with SCons (Windows, macOS, Linux, iOS, Web) and Gradle/CMake (Android). A Visual Studio 2022 solution is provided for Windows development.
 * Wwise profiler connection available in GDExtension debug and profile builds.
 * Stream manager uses the default blocking I/O implementation and it can be extended to use custom I/O devices.
-* Custom Godot Nodes: AkEvent3D, AkEvent2D, AkBank, AkListener3D, AkListener2D, AkState, AkSwitch, AkEnvironment, AkGeometry, AkRoom, AkPortal, AkEarlyReflections.
+* Custom Godot Nodes: AkEvent3D, AkEvent2D, AkBank, AkListener3D, AkListener2D, AkState, AkSwitch, AkEnvironment, AkGeometry3D, AkRoom3D, AkPortal3D, AkEarlyReflections.
 * Wwise Types: WwiseAcousticTexture, WwiseAuxBus, WwiseBank, WwiseEvent, WwiseRTPC, WwiseState, WwiseSwitch, WwiseTrigger.
 * Support for Auto-Defined SoundBanks.
 * Event Callbacks exposed as Signals in AkEvent Nodes.
