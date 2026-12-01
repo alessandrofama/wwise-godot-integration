@@ -1,7 +1,7 @@
-#include "ak_acoustic_volume_gizmo_plugin.h"
+#include "ak_acoustic_volume_3d_gizmo_plugin.h"
 #include "core/types/wwise_acoustic_surface.h"
-#include "scene/ak_acoustic_volume.h"
-#include "scene/ak_geometry.h"
+#include "scene/ak_acoustic_volume_3d.h"
+#include "scene/ak_geometry_3d.h"
 #include <array>
 #include <cmath>
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -31,7 +31,7 @@ Vector3 axis_vector(int p_axis)
 	return axis;
 }
 
-Dictionary make_handle_value(AkAcousticVolume* p_volume)
+Dictionary make_handle_value(AkAcousticVolume3D* p_volume)
 {
 	Dictionary value;
 	if (p_volume)
@@ -44,7 +44,7 @@ Dictionary make_handle_value(AkAcousticVolume* p_volume)
 	return value;
 }
 
-bool restore_handle_value(AkAcousticVolume* p_volume, const Variant& p_value)
+bool restore_handle_value(AkAcousticVolume3D* p_volume, const Variant& p_value)
 {
 	if (!p_volume || p_value.get_type() != Variant::DICTIONARY)
 	{
@@ -83,20 +83,23 @@ bool is_node_selected(Node* p_node)
 	return false;
 }
 
-AkGeometry* find_geometry(AkAcousticVolume* p_volume) { return p_volume ? p_volume->get_geometry_child() : nullptr; }
-
-AkAcousticVolume* find_volume(Node3D* p_node)
+AkGeometry3D* find_geometry(AkAcousticVolume3D* p_volume)
 {
-	if (AkAcousticVolume* volume = Object::cast_to<AkAcousticVolume>(p_node))
+	return p_volume ? p_volume->get_geometry_child() : nullptr;
+}
+
+AkAcousticVolume3D* find_volume(Node3D* p_node)
+{
+	if (AkAcousticVolume3D* volume = Object::cast_to<AkAcousticVolume3D>(p_node))
 	{
 		return volume;
 	}
 
-	AkGeometry* geometry = Object::cast_to<AkGeometry>(p_node);
-	return geometry ? AkAcousticVolumeGizmoPlugin::get_geometry_volume(geometry) : nullptr;
+	AkGeometry3D* geometry = Object::cast_to<AkGeometry3D>(p_node);
+	return geometry ? AkAcousticVolume3DGizmoPlugin::get_geometry_volume(geometry) : nullptr;
 }
 
-Ref<WwiseAcousticSurface> surface_at(AkGeometry* p_geometry, int p_index)
+Ref<WwiseAcousticSurface> surface_at(AkGeometry3D* p_geometry, int p_index)
 {
 	if (!p_geometry)
 	{
@@ -133,8 +136,8 @@ String face_label_text(const Ref<WwiseAcousticSurface>& p_surface, bool p_reflec
 	return text;
 }
 
-void add_labels(AkAcousticVolume* p_volume, const std::array<AkAcousticVolumeFace, 6>& p_faces, AkGeometry* p_geometry,
-		bool p_reflectors_enabled, bool p_selected)
+void add_labels(AkAcousticVolume3D* p_volume, const std::array<AkAcousticVolumeFace, 6>& p_faces,
+		AkGeometry3D* p_geometry, bool p_reflectors_enabled, bool p_selected)
 {
 	const Vector3 local_view_up(0, 1, 0);
 	for (int face_index = 0; face_index < 6; ++face_index)
@@ -281,42 +284,45 @@ Ref<ArrayMesh> make_box_face_mesh(const std::array<AkAcousticVolumeFace, 6>& p_f
 
 } //namespace
 
-AkAcousticVolumeGizmoPlugin::AkAcousticVolumeGizmoPlugin()
+AkAcousticVolume3DGizmoPlugin::AkAcousticVolume3DGizmoPlugin()
 {
 	create_handle_material("volume_resize_handles");
 	create_material("volume_outline", Color(0.45f, 0.75f, 1.0f));
 	create_material("volume_fill", Color(0.3f, 0.65f, 0.95f, 0.28f));
 }
 
-void AkAcousticVolumeGizmoPlugin::set_undo_redo_manager(EditorUndoRedoManager* p_undo_redo) { undo_redo = p_undo_redo; }
-
-AkAcousticVolume* AkAcousticVolumeGizmoPlugin::get_geometry_volume(AkGeometry* p_geometry)
+void AkAcousticVolume3DGizmoPlugin::set_undo_redo_manager(EditorUndoRedoManager* p_undo_redo)
 {
-	auto* volume = Object::cast_to<AkAcousticVolume>(p_geometry->get_parent());
+	undo_redo = p_undo_redo;
+}
+
+AkAcousticVolume3D* AkAcousticVolume3DGizmoPlugin::get_geometry_volume(AkGeometry3D* p_geometry)
+{
+	auto* volume = Object::cast_to<AkAcousticVolume3D>(p_geometry->get_parent());
 	return volume && volume->get_geometry_child() == p_geometry ? volume : nullptr;
 }
 
-bool AkAcousticVolumeGizmoPlugin::_has_gizmo(Node3D* p_node) const
+bool AkAcousticVolume3DGizmoPlugin::_has_gizmo(Node3D* p_node) const
 {
-	return Object::cast_to<AkAcousticVolume>(p_node) ||
-			(Object::cast_to<AkGeometry>(p_node) && Object::cast_to<AkAcousticVolume>(p_node->get_parent()));
+	return Object::cast_to<AkAcousticVolume3D>(p_node) ||
+			(Object::cast_to<AkGeometry3D>(p_node) && Object::cast_to<AkAcousticVolume3D>(p_node->get_parent()));
 }
 
-String AkAcousticVolumeGizmoPlugin::_get_gizmo_name() const { return "AkAcousticVolume"; }
+String AkAcousticVolume3DGizmoPlugin::_get_gizmo_name() const { return "AkAcousticVolume3D"; }
 
-int32_t AkAcousticVolumeGizmoPlugin::_get_priority() const { return -1; }
+int32_t AkAcousticVolume3DGizmoPlugin::_get_priority() const { return -1; }
 
-void AkAcousticVolumeGizmoPlugin::_redraw(const Ref<EditorNode3DGizmo>& p_gizmo)
+void AkAcousticVolume3DGizmoPlugin::_redraw(const Ref<EditorNode3DGizmo>& p_gizmo)
 {
 	p_gizmo->clear();
 	Node3D* gizmo_node = p_gizmo->get_node_3d();
-	AkAcousticVolume* volume = find_volume(gizmo_node);
+	AkAcousticVolume3D* volume = find_volume(gizmo_node);
 	if (!volume)
 	{
 		return;
 	}
 
-	AkGeometry* geometry = find_geometry(volume);
+	AkGeometry3D* geometry = find_geometry(volume);
 	bool volume_selected = is_node_selected(volume);
 	bool geometry_selected = geometry && is_node_selected(geometry);
 	bool draw_box = gizmo_node == volume ? !geometry_selected : geometry_selected;
@@ -356,7 +362,7 @@ void AkAcousticVolumeGizmoPlugin::_redraw(const Ref<EditorNode3DGizmo>& p_gizmo)
 	p_gizmo->add_handles(handles, get_material("volume_resize_handles", p_gizmo), handle_ids);
 }
 
-String AkAcousticVolumeGizmoPlugin::_get_handle_name(const Ref<EditorNode3DGizmo>&, int32_t p_handle_id, bool) const
+String AkAcousticVolume3DGizmoPlugin::_get_handle_name(const Ref<EditorNode3DGizmo>&, int32_t p_handle_id, bool) const
 {
 	static const char* names[6] = { "Resize +X", "Resize -X", "Resize +Y", "Resize -Y", "Resize +Z", "Resize -Z" };
 	if (p_handle_id < 0 || p_handle_id >= 6)
@@ -367,20 +373,21 @@ String AkAcousticVolumeGizmoPlugin::_get_handle_name(const Ref<EditorNode3DGizmo
 	return String(names[p_handle_id]);
 }
 
-Variant AkAcousticVolumeGizmoPlugin::_get_handle_value(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t, bool) const
+Variant AkAcousticVolume3DGizmoPlugin::_get_handle_value(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t, bool) const
 {
-	AkAcousticVolume* volume = find_volume(p_gizmo->get_node_3d());
+	AkAcousticVolume3D* volume = find_volume(p_gizmo->get_node_3d());
 	return make_handle_value(volume);
 }
 
-void AkAcousticVolumeGizmoPlugin::_begin_handle_action(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t p_handle_id, bool)
+void AkAcousticVolume3DGizmoPlugin::_begin_handle_action(
+		const Ref<EditorNode3DGizmo>& p_gizmo, int32_t p_handle_id, bool)
 {
 	if (p_handle_id < 0 || p_handle_id >= 6)
 	{
 		return;
 	}
 
-	AkAcousticVolume* volume = find_volume(p_gizmo->get_node_3d());
+	AkAcousticVolume3D* volume = find_volume(p_gizmo->get_node_3d());
 	if (!volume)
 	{
 		return;
@@ -400,7 +407,7 @@ void AkAcousticVolumeGizmoPlugin::_begin_handle_action(const Ref<EditorNode3DGiz
 	active_handle_drags[volume->get_instance_id()] = state;
 }
 
-void AkAcousticVolumeGizmoPlugin::_set_handle(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t p_handle_id,
+void AkAcousticVolume3DGizmoPlugin::_set_handle(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t p_handle_id,
 		bool p_secondary, Camera3D* p_camera, const Vector2& p_screen_pos)
 {
 	if (p_handle_id < 0 || p_handle_id >= 6 || !p_camera)
@@ -408,7 +415,7 @@ void AkAcousticVolumeGizmoPlugin::_set_handle(const Ref<EditorNode3DGizmo>& p_gi
 		return;
 	}
 
-	AkAcousticVolume* volume = find_volume(p_gizmo->get_node_3d());
+	AkAcousticVolume3D* volume = find_volume(p_gizmo->get_node_3d());
 	if (!volume)
 	{
 		return;
@@ -459,16 +466,16 @@ void AkAcousticVolumeGizmoPlugin::_set_handle(const Ref<EditorNode3DGizmo>& p_gi
 	new_volume_transform.set_origin(state.initial_volume_transform.xform(local_origin_shift));
 	volume->set_box_state(new_volume_transform, new_size, Vector3());
 
-	if (AkGeometry* geometry = find_geometry(volume))
+	if (AkGeometry3D* geometry = find_geometry(volume))
 	{
 		geometry->update_gizmos();
 	}
 }
 
-void AkAcousticVolumeGizmoPlugin::_commit_handle(
+void AkAcousticVolume3DGizmoPlugin::_commit_handle(
 		const Ref<EditorNode3DGizmo>& p_gizmo, int32_t, bool, const Variant& p_restore, bool p_cancel)
 {
-	AkAcousticVolume* volume = find_volume(p_gizmo->get_node_3d());
+	AkAcousticVolume3D* volume = find_volume(p_gizmo->get_node_3d());
 	if (!volume)
 	{
 		return;
@@ -495,7 +502,7 @@ void AkAcousticVolumeGizmoPlugin::_commit_handle(
 				undo_redo->create_action("Resize Acoustic Volume", UndoRedo::MERGE_DISABLE, volume);
 				undo_redo->add_do_method(volume, "set_box_state", new_volume_transform, new_size, new_center);
 				undo_redo->add_undo_method(volume, "set_box_state", old_volume_transform, old_size, old_center);
-				if (AkGeometry* geometry = find_geometry(volume))
+				if (AkGeometry3D* geometry = find_geometry(volume))
 				{
 					undo_redo->add_do_method(geometry, "update_gizmos");
 					undo_redo->add_undo_method(geometry, "update_gizmos");
@@ -509,7 +516,7 @@ void AkAcousticVolumeGizmoPlugin::_commit_handle(
 	active_handle_drags.erase(volume->get_instance_id());
 	volume->update_gizmos();
 
-	if (AkGeometry* geometry = find_geometry(volume))
+	if (AkGeometry3D* geometry = find_geometry(volume))
 	{
 		geometry->update_gizmos();
 	}

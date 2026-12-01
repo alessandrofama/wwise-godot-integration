@@ -9,11 +9,11 @@
 
 using namespace godot;
 
-class AkAcousticVolume;
+class AkAcousticVolume3D;
 
-class AkGeometry : public Node3D
+class AkGeometry3D : public Node3D
 {
-	GDCLASS(AkGeometry, Node3D);
+	GDCLASS(AkGeometry3D, Node3D);
 
 public:
 	enum class SyncResult
@@ -73,8 +73,8 @@ public:
 
 	virtual PackedStringArray _get_configuration_warnings() const override;
 
-	AkGeometry();
-	~AkGeometry();
+	AkGeometry3D();
+	~AkGeometry3D();
 
 	void set_is_static(bool p_is_static);
 	bool get_is_static() const;
@@ -91,7 +91,7 @@ public:
 	void set_is_solid(bool p_is_solid);
 	bool get_is_solid() const;
 
-	AkAcousticVolume* get_volume_parent() const;
+	AkAcousticVolume3D* get_volume_parent() const;
 
 	void set_surfaces(const Array& p_surfaces);
 	Array get_surfaces() const;

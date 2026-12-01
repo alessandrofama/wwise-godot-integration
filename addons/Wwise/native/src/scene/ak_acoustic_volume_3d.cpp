@@ -1,6 +1,6 @@
-#include "ak_acoustic_volume.h"
-#include "ak_geometry.h"
-#include "ak_room.h"
+#include "ak_acoustic_volume_3d.h"
+#include "ak_geometry_3d.h"
+#include "ak_room_3d.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 
@@ -16,23 +16,23 @@ Vector3 clamp_box_size(const Vector3& p_size)
 
 } //namespace
 
-void AkAcousticVolume::_bind_methods()
+void AkAcousticVolume3D::_bind_methods()
 {
-	ClassDB::bind_method(D_METHOD("set_box_size", "box_size"), &AkAcousticVolume::set_box_size);
-	ClassDB::bind_method(D_METHOD("get_box_size"), &AkAcousticVolume::get_box_size);
-	ClassDB::bind_method(D_METHOD("set_box_center", "box_center"), &AkAcousticVolume::set_box_center);
-	ClassDB::bind_method(D_METHOD("get_box_center"), &AkAcousticVolume::get_box_center);
+	ClassDB::bind_method(D_METHOD("set_box_size", "box_size"), &AkAcousticVolume3D::set_box_size);
+	ClassDB::bind_method(D_METHOD("get_box_size"), &AkAcousticVolume3D::get_box_size);
+	ClassDB::bind_method(D_METHOD("set_box_center", "box_center"), &AkAcousticVolume3D::set_box_center);
+	ClassDB::bind_method(D_METHOD("get_box_center"), &AkAcousticVolume3D::get_box_center);
 	ClassDB::bind_method(
-			D_METHOD("set_box_state", "transform", "box_size", "box_center"), &AkAcousticVolume::set_box_state);
+			D_METHOD("set_box_state", "transform", "box_size", "box_center"), &AkAcousticVolume3D::set_box_state);
 	ADD_SIGNAL(MethodInfo("box_changed"));
 	ADD_SIGNAL(MethodInfo("_acoustic_source_changed"));
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "box_size", PROPERTY_HINT_NONE), "set_box_size", "get_box_size");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "box_center", PROPERTY_HINT_NONE), "set_box_center", "get_box_center");
 }
 
-AkAcousticVolume::AkAcousticVolume() { set_notify_transform(true); }
+AkAcousticVolume3D::AkAcousticVolume3D() { set_notify_transform(true); }
 
-void AkAcousticVolume::set_box_size(const Vector3& p_size)
+void AkAcousticVolume3D::set_box_size(const Vector3& p_size)
 {
 	Vector3 size = clamp_box_size(p_size);
 	if (box_size != size)
@@ -44,9 +44,9 @@ void AkAcousticVolume::set_box_size(const Vector3& p_size)
 	}
 }
 
-Vector3 AkAcousticVolume::get_box_size() const { return box_size; }
+Vector3 AkAcousticVolume3D::get_box_size() const { return box_size; }
 
-void AkAcousticVolume::set_box_center(const Vector3& p_center)
+void AkAcousticVolume3D::set_box_center(const Vector3& p_center)
 {
 	if (box_center != p_center)
 	{
@@ -57,9 +57,9 @@ void AkAcousticVolume::set_box_center(const Vector3& p_center)
 	}
 }
 
-Vector3 AkAcousticVolume::get_box_center() const { return box_center; }
+Vector3 AkAcousticVolume3D::get_box_center() const { return box_center; }
 
-void AkAcousticVolume::set_box_state(const Transform3D& p_transform, const Vector3& p_size, const Vector3& p_center)
+void AkAcousticVolume3D::set_box_state(const Transform3D& p_transform, const Vector3& p_size, const Vector3& p_center)
 {
 	Vector3 size = clamp_box_size(p_size);
 	bool bounds_changed = box_size != size || box_center != p_center;
@@ -83,11 +83,11 @@ void AkAcousticVolume::set_box_state(const Transform3D& p_transform, const Vecto
 	}
 }
 
-AkGeometry* AkAcousticVolume::get_geometry_child() const
+AkGeometry3D* AkAcousticVolume3D::get_geometry_child() const
 {
 	for (int child_index = 0; child_index < get_child_count(); ++child_index)
 	{
-		if (AkGeometry* geometry = Object::cast_to<AkGeometry>(get_child(child_index)))
+		if (AkGeometry3D* geometry = Object::cast_to<AkGeometry3D>(get_child(child_index)))
 		{
 			return geometry;
 		}
@@ -96,11 +96,11 @@ AkGeometry* AkAcousticVolume::get_geometry_child() const
 	return nullptr;
 }
 
-AkRoom* AkAcousticVolume::get_room_child() const
+AkRoom3D* AkAcousticVolume3D::get_room_child() const
 {
 	for (int child_index = 0; child_index < get_child_count(); ++child_index)
 	{
-		if (AkRoom* room = Object::cast_to<AkRoom>(get_child(child_index)))
+		if (AkRoom3D* room = Object::cast_to<AkRoom3D>(get_child(child_index)))
 		{
 			return room;
 		}
@@ -111,10 +111,10 @@ AkRoom* AkAcousticVolume::get_room_child() const
 
 namespace
 {
-void refresh_associated_geometry(AkAcousticVolume* volume)
+void refresh_associated_geometry(AkAcousticVolume3D* volume)
 {
-	AkGeometry* geometry = volume->get_geometry_child();
-	AkRoom* room = volume->get_room_child();
+	AkGeometry3D* geometry = volume->get_geometry_child();
+	AkRoom3D* room = volume->get_room_child();
 	if (geometry && room)
 	{
 		room->set_associated_geometry(room->get_path_to(geometry));
@@ -127,7 +127,7 @@ void refresh_associated_geometry(AkAcousticVolume* volume)
 
 } //namespace
 
-void AkAcousticVolume::_notification(int p_what)
+void AkAcousticVolume3D::_notification(int p_what)
 {
 	bool is_editor = Engine::get_singleton()->is_editor_hint();
 
@@ -146,7 +146,7 @@ void AkAcousticVolume::_notification(int p_what)
 
 			for (int i = 0; i < get_child_count(); ++i)
 			{
-				if (auto* geometry = Object::cast_to<AkGeometry>(get_child(i)))
+				if (auto* geometry = Object::cast_to<AkGeometry3D>(get_child(i)))
 				{
 					geometry->update_gizmos();
 				}
@@ -165,13 +165,13 @@ void AkAcousticVolume::_notification(int p_what)
 				Node* scene_root = get_tree()->get_edited_scene_root();
 				Node* owner_node = scene_root ? scene_root : this;
 
-				AkGeometry* geometry = get_geometry_child();
-				AkRoom* room = get_room_child();
+				AkGeometry3D* geometry = get_geometry_child();
+				AkRoom3D* room = get_room_child();
 				String new_parent_name = get_name();
 
 				if (!geometry)
 				{
-					geometry = memnew(AkGeometry);
+					geometry = memnew(AkGeometry3D);
 					geometry->set_name(new_parent_name + "_AkGeometry");
 					add_child(geometry);
 					geometry->set_owner(owner_node);
@@ -179,7 +179,7 @@ void AkAcousticVolume::_notification(int p_what)
 
 				if (!room)
 				{
-					room = memnew(AkRoom);
+					room = memnew(AkRoom3D);
 					room->set_name(new_parent_name + "_AkRoom");
 					add_child(room);
 					room->set_owner(owner_node);
@@ -200,12 +200,12 @@ void AkAcousticVolume::_notification(int p_what)
 			{
 				String new_parent_name = get_name();
 
-				if (AkGeometry* geometry = get_geometry_child())
+				if (AkGeometry3D* geometry = get_geometry_child())
 				{
 					geometry->set_name(new_parent_name + "_AkGeometry");
 				}
 
-				if (AkRoom* room = get_room_child())
+				if (AkRoom3D* room = get_room_child())
 				{
 					room->set_name(new_parent_name + "_AkRoom");
 				}
@@ -218,32 +218,32 @@ void AkAcousticVolume::_notification(int p_what)
 #endif
 }
 
-PackedStringArray AkAcousticVolume::_get_configuration_warnings() const
+PackedStringArray AkAcousticVolume3D::_get_configuration_warnings() const
 {
 	PackedStringArray warnings;
-	AkGeometry* geometry = get_geometry_child();
-	AkRoom* room = get_room_child();
+	AkGeometry3D* geometry = get_geometry_child();
+	AkRoom3D* room = get_room_child();
 
 	if (!(box_size.x >= ACOUSTIC_VOLUME_MIN_BOX_SIZE && box_size.y >= ACOUSTIC_VOLUME_MIN_BOX_SIZE &&
 				box_size.z >= ACOUSTIC_VOLUME_MIN_BOX_SIZE))
 	{
-		warnings.push_back("AkAcousticVolume box_size dimensions must be at least 0.001.");
+		warnings.push_back("AkAcousticVolume3D box_size dimensions must be at least 0.001.");
 	}
 
 	if (!geometry)
 	{
-		warnings.push_back("AkAcousticVolume requires an AkGeometry child.");
+		warnings.push_back("AkAcousticVolume3D requires an AkGeometry3D child.");
 	}
 
 	if (!room)
 	{
-		warnings.push_back("AkAcousticVolume requires an AkRoom child.");
+		warnings.push_back("AkAcousticVolume3D requires an AkRoom3D child.");
 	}
 
 	return warnings;
 }
 
-PackedStringArray AkAcousticVolume::get_face_names() const
+PackedStringArray AkAcousticVolume3D::get_face_names() const
 {
 	PackedStringArray names;
 	names.push_back("+X");
@@ -255,7 +255,7 @@ PackedStringArray AkAcousticVolume::get_face_names() const
 	return names;
 }
 
-std::array<AkAcousticVolumeFace, 6> AkAcousticVolume::get_faces() const
+std::array<AkAcousticVolumeFace, 6> AkAcousticVolume3D::get_faces() const
 {
 	std::array<AkAcousticVolumeFace, 6> faces{};
 	Vector3 half_size = box_size * 0.5f;

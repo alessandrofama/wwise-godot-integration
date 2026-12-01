@@ -6,12 +6,12 @@
 
 using namespace godot;
 
-class AkAcousticVolume;
-class AkGeometry;
+class AkAcousticVolume3D;
+class AkGeometry3D;
 
-class AkAcousticVolumeGizmoPlugin : public EditorNode3DGizmoPlugin
+class AkAcousticVolume3DGizmoPlugin : public EditorNode3DGizmoPlugin
 {
-	GDCLASS(AkAcousticVolumeGizmoPlugin, EditorNode3DGizmoPlugin);
+	GDCLASS(AkAcousticVolume3DGizmoPlugin, EditorNode3DGizmoPlugin);
 
 protected:
 	static void _bind_methods() {}
@@ -33,8 +33,8 @@ private:
 	EditorUndoRedoManager* undo_redo = nullptr;
 
 public:
-	AkAcousticVolumeGizmoPlugin();
-	static AkAcousticVolume* get_geometry_volume(AkGeometry* p_geometry);
+	AkAcousticVolume3DGizmoPlugin();
+	static AkAcousticVolume3D* get_geometry_volume(AkGeometry3D* p_geometry);
 	void set_undo_redo_manager(EditorUndoRedoManager* p_undo_redo);
 	virtual bool _has_gizmo(Node3D* p_node) const override;
 	virtual String _get_gizmo_name() const override;

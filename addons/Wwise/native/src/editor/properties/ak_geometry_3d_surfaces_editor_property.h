@@ -15,9 +15,9 @@ using namespace godot;
 class AkWwiseInspectorPicker;
 class AkWwiseTreeItem;
 
-class AkGeometrySurfacesEditorProperty : public EditorProperty
+class AkGeometry3DSurfacesEditorProperty : public EditorProperty
 {
-	GDCLASS(AkGeometrySurfacesEditorProperty, EditorProperty);
+	GDCLASS(AkGeometry3DSurfacesEditorProperty, EditorProperty);
 
 protected:
 	static void _bind_methods();

@@ -4,9 +4,9 @@
 
 using namespace godot;
 
-class AkGeometryInspectorPlugin : public EditorInspectorPlugin
+class AkGeometry3DInspectorPlugin : public EditorInspectorPlugin
 {
-	GDCLASS(AkGeometryInspectorPlugin, EditorInspectorPlugin);
+	GDCLASS(AkGeometry3DInspectorPlugin, EditorInspectorPlugin);
 
 protected:
 	static void _bind_methods() {}
