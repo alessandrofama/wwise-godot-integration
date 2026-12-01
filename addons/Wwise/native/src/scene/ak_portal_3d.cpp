@@ -1,7 +1,7 @@
-#include "ak_portal.h"
+#include "ak_portal_3d.h"
 
 #include "ak_acoustics_manager.h"
-#include "ak_room.h"
+#include "ak_room_3d.h"
 #include "core/wwise_gdextension.h"
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@ constexpr real_t PORTAL_MIN_BOX_SIZE = real_t(0.001);
 constexpr real_t PORTAL_ROOM_QUERY_DISTANCE = real_t(0.01);
 constexpr real_t PORTAL_ROOM_QUERY_ANGLE = real_t(Math_PI / 180.0);
 
-bool prefers_room(const AkRoom* p_candidate, const AkRoom* p_current)
+bool prefers_room(const AkRoom3D* p_candidate, const AkRoom3D* p_current)
 {
 	if (!p_current)
 	{
@@ -34,30 +34,30 @@ std::array<Vector3, 2> room_query_points(const Transform3D& p_transform, real_t 
 }
 } //namespace
 
-void AkPortal::_bind_methods()
+void AkPortal3D::_bind_methods()
 {
-	ClassDB::bind_method(D_METHOD("set_box_size", "size"), &AkPortal::set_box_size);
-	ClassDB::bind_method(D_METHOD("get_box_size"), &AkPortal::get_box_size);
-	ClassDB::bind_method(D_METHOD("set_box_center", "center"), &AkPortal::set_box_center);
-	ClassDB::bind_method(D_METHOD("get_box_center"), &AkPortal::get_box_center);
-	ClassDB::bind_method(D_METHOD("set_box_state", "transform", "size", "center"), &AkPortal::set_box_state);
-	ClassDB::bind_method(D_METHOD("set_initial_state", "state"), &AkPortal::set_initial_state);
-	ClassDB::bind_method(D_METHOD("get_initial_state"), &AkPortal::get_initial_state);
-	ClassDB::bind_method(D_METHOD("enable_portal"), &AkPortal::enable_portal);
-	ClassDB::bind_method(D_METHOD("disable_portal"), &AkPortal::disable_portal);
-	ClassDB::bind_method(D_METHOD("get_current_state"), &AkPortal::get_current_state);
-	ClassDB::bind_method(D_METHOD("reset_portal_state"), &AkPortal::reset_portal_state);
-	ClassDB::bind_method(D_METHOD("set_adjacent_room_bleed", "bleed"), &AkPortal::set_adjacent_room_bleed);
-	ClassDB::bind_method(D_METHOD("get_adjacent_room_bleed"), &AkPortal::get_adjacent_room_bleed);
-	ClassDB::bind_method(D_METHOD("is_portal_placement_valid"), &AkPortal::is_portal_placement_valid);
-	ClassDB::bind_method(D_METHOD("get_configuration_warnings"), &AkPortal::_get_configuration_warnings);
-	ClassDB::bind_method(D_METHOD("get_front_room"), &AkPortal::get_front_room);
-	ClassDB::bind_method(D_METHOD("get_back_room"), &AkPortal::get_back_room);
-	ClassDB::bind_method(D_METHOD("get_opposite_room", "room"), &AkPortal::get_opposite_room);
-	ClassDB::bind_method(D_METHOD("get_world_extent"), &AkPortal::get_world_extent);
-	ClassDB::bind_method(D_METHOD("get_portal_world_transform"), &AkPortal::get_portal_world_transform);
-	ClassDB::bind_method(D_METHOD("update_connected_rooms"), &AkPortal::update_connected_rooms);
-	ClassDB::bind_method(D_METHOD("set_portal"), &AkPortal::set_portal);
+	ClassDB::bind_method(D_METHOD("set_box_size", "size"), &AkPortal3D::set_box_size);
+	ClassDB::bind_method(D_METHOD("get_box_size"), &AkPortal3D::get_box_size);
+	ClassDB::bind_method(D_METHOD("set_box_center", "center"), &AkPortal3D::set_box_center);
+	ClassDB::bind_method(D_METHOD("get_box_center"), &AkPortal3D::get_box_center);
+	ClassDB::bind_method(D_METHOD("set_box_state", "transform", "size", "center"), &AkPortal3D::set_box_state);
+	ClassDB::bind_method(D_METHOD("set_initial_state", "state"), &AkPortal3D::set_initial_state);
+	ClassDB::bind_method(D_METHOD("get_initial_state"), &AkPortal3D::get_initial_state);
+	ClassDB::bind_method(D_METHOD("enable_portal"), &AkPortal3D::enable_portal);
+	ClassDB::bind_method(D_METHOD("disable_portal"), &AkPortal3D::disable_portal);
+	ClassDB::bind_method(D_METHOD("get_current_state"), &AkPortal3D::get_current_state);
+	ClassDB::bind_method(D_METHOD("reset_portal_state"), &AkPortal3D::reset_portal_state);
+	ClassDB::bind_method(D_METHOD("set_adjacent_room_bleed", "bleed"), &AkPortal3D::set_adjacent_room_bleed);
+	ClassDB::bind_method(D_METHOD("get_adjacent_room_bleed"), &AkPortal3D::get_adjacent_room_bleed);
+	ClassDB::bind_method(D_METHOD("is_portal_placement_valid"), &AkPortal3D::is_portal_placement_valid);
+	ClassDB::bind_method(D_METHOD("get_configuration_warnings"), &AkPortal3D::_get_configuration_warnings);
+	ClassDB::bind_method(D_METHOD("get_front_room"), &AkPortal3D::get_front_room);
+	ClassDB::bind_method(D_METHOD("get_back_room"), &AkPortal3D::get_back_room);
+	ClassDB::bind_method(D_METHOD("get_opposite_room", "room"), &AkPortal3D::get_opposite_room);
+	ClassDB::bind_method(D_METHOD("get_world_extent"), &AkPortal3D::get_world_extent);
+	ClassDB::bind_method(D_METHOD("get_portal_world_transform"), &AkPortal3D::get_portal_world_transform);
+	ClassDB::bind_method(D_METHOD("update_connected_rooms"), &AkPortal3D::update_connected_rooms);
+	ClassDB::bind_method(D_METHOD("set_portal"), &AkPortal3D::set_portal);
 
 	ADD_SIGNAL(MethodInfo("box_changed"));
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "box_size"), "set_box_size", "get_box_size");
@@ -68,25 +68,25 @@ void AkPortal::_bind_methods()
 			"set_adjacent_room_bleed", "get_adjacent_room_bleed");
 }
 
-bool AkPortal::remove_portals_conflicting_with_reverb_zone(const AkRoom* p_reverb_zone, const AkRoom* p_parent)
+bool AkPortal3D::remove_portals_conflicting_with_reverb_zone(const AkRoom3D* p_reverb_zone, const AkRoom3D* p_parent)
 {
 	bool all_removed = true;
 	Wwise* soundengine = Wwise::get_singleton();
 
 	for (uint64_t id : AkAcousticsManager::get_portals(p_reverb_zone->get_tree()))
 	{
-		auto* portal = Object::cast_to<AkPortal>(ObjectDB::get_instance(id));
+		auto* portal = Object::cast_to<AkPortal3D>(ObjectDB::get_instance(id));
 
 		if (!portal || !portal->portal_registered)
 		{
 			continue;
 		}
 
-		const AkRoom* front = portal->resolve_room(portal->registered_front_room_id);
-		const AkRoom* back = portal->resolve_room(portal->registered_back_room_id);
-		const AkRoom* front_root =
+		const AkRoom3D* front = portal->resolve_room(portal->registered_front_room_id);
+		const AkRoom3D* back = portal->resolve_room(portal->registered_back_room_id);
+		const AkRoom3D* front_root =
 				front ? front->get_wwise_root_after_reverb_zone_change(p_reverb_zone, p_parent) : nullptr;
-		const AkRoom* back_root =
+		const AkRoom3D* back_root =
 				back ? back->get_wwise_root_after_reverb_zone_change(p_reverb_zone, p_parent) : nullptr;
 
 		if (front_root == back_root)
@@ -104,7 +104,7 @@ bool AkPortal::remove_portals_conflicting_with_reverb_zone(const AkRoom* p_rever
 	return all_removed;
 }
 
-void AkPortal::_enter_tree()
+void AkPortal3D::_enter_tree()
 {
 	rooms_need_update = true;
 	portal_needs_update = true;
@@ -113,7 +113,7 @@ void AkPortal::_enter_tree()
 	AkAcousticsManager::register_portal(this);
 }
 
-void AkPortal::_ready()
+void AkPortal3D::_ready()
 {
 	if (!Engine::get_singleton()->is_editor_hint())
 	{
@@ -121,7 +121,7 @@ void AkPortal::_ready()
 	}
 }
 
-void AkPortal::_notification(int p_what)
+void AkPortal3D::_notification(int p_what)
 {
 	if (p_what == NOTIFICATION_TRANSFORM_CHANGED)
 	{
@@ -134,7 +134,7 @@ void AkPortal::_notification(int p_what)
 	}
 }
 
-void AkPortal::queue_update()
+void AkPortal3D::queue_update()
 {
 	portal_needs_update = true;
 
@@ -144,7 +144,7 @@ void AkPortal::queue_update()
 	}
 }
 
-void AkPortal::_exit_tree()
+void AkPortal3D::_exit_tree()
 {
 	AkAcousticsManager::unregister_portal(this);
 	portal_registered = false;
@@ -154,17 +154,17 @@ void AkPortal::_exit_tree()
 	registered_back_room_id = ObjectID();
 }
 
-void AkPortal::set_box_size(const Vector3& p_size) { set_box_state(get_transform(), p_size, box_center); }
+void AkPortal3D::set_box_size(const Vector3& p_size) { set_box_state(get_transform(), p_size, box_center); }
 
-Vector3 AkPortal::get_box_size() const { return box_size; }
+Vector3 AkPortal3D::get_box_size() const { return box_size; }
 
-void AkPortal::set_box_center(const Vector3& p_center) { set_box_state(get_transform(), box_size, p_center); }
+void AkPortal3D::set_box_center(const Vector3& p_center) { set_box_state(get_transform(), box_size, p_center); }
 
-Vector3 AkPortal::get_box_center() const { return box_center; }
+Vector3 AkPortal3D::get_box_center() const { return box_center; }
 
-void AkPortal::set_box_state(const Transform3D& p_transform, const Vector3& p_size, const Vector3& p_center)
+void AkPortal3D::set_box_state(const Transform3D& p_transform, const Vector3& p_size, const Vector3& p_center)
 {
-	ERR_FAIL_COND_MSG(!p_size.is_finite() || !p_center.is_finite(), "AkPortal bounds must be finite.");
+	ERR_FAIL_COND_MSG(!p_size.is_finite() || !p_center.is_finite(), "AkPortal3D bounds must be finite.");
 
 	const bool transform_changed = get_transform() != p_transform;
 	const Vector3 size = p_size.maxf(PORTAL_MIN_BOX_SIZE);
@@ -188,7 +188,7 @@ void AkPortal::set_box_state(const Transform3D& p_transform, const Vector3& p_si
 	}
 }
 
-std::array<Vector3, 12> AkPortal::get_box_corners() const
+std::array<Vector3, 12> AkPortal3D::get_box_corners() const
 {
 	const Vector3 half = box_size * 0.5f;
 	const Vector3 ru = box_center + Vector3(half.x, half.y, 0);
@@ -201,7 +201,7 @@ std::array<Vector3, 12> AkPortal::get_box_corners() const
 		ld };
 }
 
-std::array<Vector3, 6> AkPortal::get_box_face_centers() const
+std::array<Vector3, 6> AkPortal3D::get_box_face_centers() const
 {
 	const Vector3 half = box_size * 0.5f;
 	const Vector3 x(half.x, 0, 0), y(0, half.y, 0), z(0, 0, half.z);
@@ -209,7 +209,7 @@ std::array<Vector3, 6> AkPortal::get_box_face_centers() const
 	return { box_center + x, box_center - x, box_center + y, box_center - y, box_center + z, box_center - z };
 }
 
-void AkPortal::set_initial_state(AkUtils::AkAcousticPortalState p_state)
+void AkPortal3D::set_initial_state(AkUtils::AkAcousticPortalState p_state)
 {
 	initial_state = p_state;
 #if defined(TOOLS_ENABLED)
@@ -220,9 +220,9 @@ void AkPortal::set_initial_state(AkUtils::AkAcousticPortalState p_state)
 #endif
 }
 
-AkUtils::AkAcousticPortalState AkPortal::get_initial_state() const { return initial_state; }
+AkUtils::AkAcousticPortalState AkPortal3D::get_initial_state() const { return initial_state; }
 
-void AkPortal::enable_portal()
+void AkPortal3D::enable_portal()
 {
 	if (portal_state != AkUtils::PORTAL_STATE_OPEN)
 	{
@@ -231,7 +231,7 @@ void AkPortal::enable_portal()
 	}
 }
 
-void AkPortal::disable_portal()
+void AkPortal3D::disable_portal()
 {
 	if (portal_state != AkUtils::PORTAL_STATE_CLOSED)
 	{
@@ -240,9 +240,9 @@ void AkPortal::disable_portal()
 	}
 }
 
-AkUtils::AkAcousticPortalState AkPortal::get_current_state() const { return portal_state; }
+AkUtils::AkAcousticPortalState AkPortal3D::get_current_state() const { return portal_state; }
 
-void AkPortal::reset_portal_state()
+void AkPortal3D::reset_portal_state()
 {
 	if (initial_state == AkUtils::PORTAL_STATE_OPEN)
 	{
@@ -254,9 +254,9 @@ void AkPortal::reset_portal_state()
 	}
 }
 
-void AkPortal::set_adjacent_room_bleed(float p_bleed)
+void AkPortal3D::set_adjacent_room_bleed(float p_bleed)
 {
-	ERR_FAIL_COND_MSG(!std::isfinite(p_bleed), "AkPortal adjacent room bleed must be finite.");
+	ERR_FAIL_COND_MSG(!std::isfinite(p_bleed), "AkPortal3D adjacent room bleed must be finite.");
 	const float bleed = Math::max(p_bleed, 0.0f);
 
 	if (adjacent_room_bleed != bleed)
@@ -266,9 +266,9 @@ void AkPortal::set_adjacent_room_bleed(float p_bleed)
 	}
 }
 
-float AkPortal::get_adjacent_room_bleed() const { return adjacent_room_bleed; }
+float AkPortal3D::get_adjacent_room_bleed() const { return adjacent_room_bleed; }
 
-bool AkPortal::has_valid_transform() const
+bool AkPortal3D::has_valid_transform() const
 {
 	const Transform3D transform = get_global_transform();
 	const real_t determinant = transform.basis.determinant();
@@ -289,30 +289,30 @@ bool AkPortal::has_valid_transform() const
 			transform.basis.orthonormalized().is_finite();
 }
 
-AkPortal::Placement AkPortal::get_placement() const
+AkPortal3D::Placement AkPortal3D::get_placement() const
 {
 	if (is_inside_tree() && !has_valid_transform())
 	{
 		return Placement::INVALID_TRANSFORM;
 	}
 
-	const AkRoom* front = get_front_room();
-	const AkRoom* back = get_back_room();
+	const AkRoom3D* front = get_front_room();
+	const AkRoom3D* back = get_back_room();
 
 	if (front == back)
 	{
 		return front ? Placement::SAME_ROOM : Placement::BOTH_OUTDOORS;
 	}
 
-	const AkRoom* front_root = front ? front->get_root_room() : nullptr;
-	const AkRoom* back_root = back ? back->get_root_room() : nullptr;
+	const AkRoom3D* front_root = front ? front->get_root_room() : nullptr;
+	const AkRoom3D* back_root = back ? back->get_root_room() : nullptr;
 
 	return front_root == back_root ? Placement::SAME_REVERB_ZONE : Placement::VALID;
 }
 
-bool AkPortal::is_portal_placement_valid() const { return get_placement() == Placement::VALID; }
+bool AkPortal3D::is_portal_placement_valid() const { return get_placement() == Placement::VALID; }
 
-PackedStringArray AkPortal::_get_configuration_warnings() const
+PackedStringArray AkPortal3D::_get_configuration_warnings() const
 {
 	PackedStringArray warnings;
 
@@ -326,10 +326,10 @@ PackedStringArray AkPortal::_get_configuration_warnings() const
 		case Placement::VALID:
 			break;
 		case Placement::BOTH_OUTDOORS:
-			warnings.push_back("Both sides of the portal are Outdoors. At least one side must be inside an AkRoom.");
+			warnings.push_back("Both sides of the portal are Outdoors. At least one side must be inside an AkRoom3D.");
 			break;
 		case Placement::SAME_ROOM:
-			warnings.push_back("Both sides of the portal are inside the same AkRoom.");
+			warnings.push_back("Both sides of the portal are inside the same AkRoom3D.");
 			break;
 		case Placement::SAME_REVERB_ZONE:
 			warnings.push_back("Both sides of the portal resolve to the same Reverb Zone hierarchy.");
@@ -342,26 +342,26 @@ PackedStringArray AkPortal::_get_configuration_warnings() const
 	return warnings;
 }
 
-AkRoom* AkPortal::resolve_room(ObjectID p_room_id) const
+AkRoom3D* AkPortal3D::resolve_room(ObjectID p_room_id) const
 {
 	if (!p_room_id.is_valid() || !is_inside_tree())
 	{
 		return nullptr;
 	}
 
-	AkRoom* room = Object::cast_to<AkRoom>(ObjectDB::get_instance(p_room_id));
+	AkRoom3D* room = Object::cast_to<AkRoom3D>(ObjectDB::get_instance(p_room_id));
 
 	return room && room->is_inside_tree() && room->get_tree() == get_tree() ? room : nullptr;
 }
 
-AkRoom* AkPortal::get_front_room() const { return resolve_room(front_room_id); }
+AkRoom3D* AkPortal3D::get_front_room() const { return resolve_room(front_room_id); }
 
-AkRoom* AkPortal::get_back_room() const { return resolve_room(back_room_id); }
+AkRoom3D* AkPortal3D::get_back_room() const { return resolve_room(back_room_id); }
 
-AkRoom* AkPortal::get_opposite_room(const AkRoom* p_room) const
+AkRoom3D* AkPortal3D::get_opposite_room(const AkRoom3D* p_room) const
 {
-	AkRoom* front = get_front_room();
-	AkRoom* back = get_back_room();
+	AkRoom3D* front = get_front_room();
+	AkRoom3D* back = get_back_room();
 
 	if (p_room == front)
 	{
@@ -371,28 +371,28 @@ AkRoom* AkPortal::get_opposite_room(const AkRoom* p_room) const
 	return p_room == back ? front : nullptr;
 }
 
-Vector3 AkPortal::get_world_extent() const
+Vector3 AkPortal3D::get_world_extent() const
 {
 	const Transform3D transform = is_inside_tree() ? get_global_transform() : get_transform();
 	return box_size * transform.basis.get_scale().abs();
 }
 
-Transform3D AkPortal::get_portal_world_transform() const
+Transform3D AkPortal3D::get_portal_world_transform() const
 {
 	const Transform3D transform = is_inside_tree() ? get_global_transform() : get_transform();
 	return Transform3D(transform.basis.orthonormalized(), transform.xform(box_center));
 }
 
-void AkPortal::find_connected_rooms(const Transform3D& p_transform, real_t p_half_depth)
+void AkPortal3D::find_connected_rooms(const Transform3D& p_transform, real_t p_half_depth)
 {
 	const auto [front_point, back_point] = room_query_points(p_transform, p_half_depth);
 	const SceneTree* tree = get_tree();
-	AkRoom* front = nullptr;
-	AkRoom* back = nullptr;
+	AkRoom3D* front = nullptr;
+	AkRoom3D* back = nullptr;
 
 	for (uint64_t id : AkAcousticsManager::get_rooms(tree))
 	{
-		auto* room = Object::cast_to<AkRoom>(ObjectDB::get_instance(id));
+		auto* room = Object::cast_to<AkRoom3D>(ObjectDB::get_instance(id));
 
 		if (!room || !room->is_available_for_portal())
 		{
@@ -414,15 +414,13 @@ void AkPortal::find_connected_rooms(const Transform3D& p_transform, real_t p_hal
 	back_room_id = back ? ObjectID(back->get_instance_id()) : ObjectID();
 }
 
-bool AkPortal::has_room_query_point_in(const std::vector<AABB>& p_bounds) const
+bool AkPortal3D::has_room_query_point_in(const std::vector<AABB>& p_bounds) const
 {
 	const auto intersects = [&p_bounds](const Transform3D& transform, real_t half_depth)
 	{
 		const auto query_points = room_query_points(transform, half_depth);
-		return std::any_of(p_bounds.begin(), p_bounds.end(),
-				[&query_points](const AABB& bounds) {
-					return bounds.has_point(query_points[0]) || bounds.has_point(query_points[1]);
-				});
+		return std::any_of(p_bounds.begin(), p_bounds.end(), [&query_points](const AABB& bounds)
+				{ return bounds.has_point(query_points[0]) || bounds.has_point(query_points[1]); });
 	};
 
 	return !p_bounds.empty() &&
@@ -431,7 +429,7 @@ bool AkPortal::has_room_query_point_in(const std::vector<AABB>& p_bounds) const
 							intersects(get_portal_world_transform(), get_world_extent().z * 0.5)));
 }
 
-bool AkPortal::has_moved_since_room_query() const
+bool AkPortal3D::has_moved_since_room_query() const
 {
 	if (!has_valid_transform())
 	{
@@ -458,7 +456,7 @@ bool AkPortal::has_moved_since_room_query() const
 			PORTAL_ROOM_QUERY_ANGLE;
 }
 
-void AkPortal::update_connected_rooms()
+void AkPortal3D::update_connected_rooms()
 {
 	if (!is_inside_tree())
 	{
@@ -473,7 +471,7 @@ void AkPortal::update_connected_rooms()
 	}
 }
 
-void AkPortal::refresh_connected_rooms()
+void AkPortal3D::refresh_connected_rooms()
 {
 	const ObjectID prev_front = front_room_id;
 	const ObjectID prev_back = back_room_id;
@@ -507,13 +505,13 @@ void AkPortal::refresh_connected_rooms()
 	}
 }
 
-void AkPortal::set_portal()
+void AkPortal3D::set_portal()
 {
 	rooms_need_update = true;
 	queue_update();
 }
 
-bool AkPortal::sync_wwise_portal()
+bool AkPortal3D::sync_wwise_portal()
 {
 	Wwise* soundengine = Wwise::get_singleton();
 
