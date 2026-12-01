@@ -1,9 +1,9 @@
-#include "ak_geometry_surfaces_editor_property.h"
+#include "ak_geometry_3d_surfaces_editor_property.h"
 
 #include "core/types/wwise_acoustic_surface.h"
 #include "editor/ak_wwise_inspector_picker.h"
 #include "editor/properties/ak_wwise_editor_property_acoustic_texture.h"
-#include "scene/ak_geometry.h"
+#include "scene/ak_geometry_3d.h"
 #include "scene/ak_geometry_source.h"
 #include <godot_cpp/classes/h_box_container.hpp>
 #include <godot_cpp/classes/h_separator.hpp>
@@ -11,22 +11,22 @@
 #include <godot_cpp/classes/margin_container.hpp>
 #include <godot_cpp/variant/color.hpp>
 
-void AkGeometrySurfacesEditorProperty::_bind_methods()
+void AkGeometry3DSurfacesEditorProperty::_bind_methods()
 {
 	ClassDB::bind_method(
-			D_METHOD("_open_texture_picker", "face_index"), &AkGeometrySurfacesEditorProperty::_open_texture_picker);
+			D_METHOD("_open_texture_picker", "face_index"), &AkGeometry3DSurfacesEditorProperty::_open_texture_picker);
 	ClassDB::bind_method(D_METHOD("_on_texture_selected", "item", "face_index"),
-			&AkGeometrySurfacesEditorProperty::_on_texture_selected);
-	ClassDB::bind_method(D_METHOD("_on_picker_closed"), &AkGeometrySurfacesEditorProperty::_on_picker_closed);
+			&AkGeometry3DSurfacesEditorProperty::_on_texture_selected);
+	ClassDB::bind_method(D_METHOD("_on_picker_closed"), &AkGeometry3DSurfacesEditorProperty::_on_picker_closed);
 	ClassDB::bind_method(
-			D_METHOD("_on_all_loss_mixed_pressed"), &AkGeometrySurfacesEditorProperty::_on_all_loss_mixed_pressed);
+			D_METHOD("_on_all_loss_mixed_pressed"), &AkGeometry3DSurfacesEditorProperty::_on_all_loss_mixed_pressed);
 	ClassDB::bind_method(D_METHOD("_on_enable_toggled", "enabled", "face_index"),
-			&AkGeometrySurfacesEditorProperty::_on_enable_toggled);
+			&AkGeometry3DSurfacesEditorProperty::_on_enable_toggled);
 	ClassDB::bind_method(
-			D_METHOD("_on_loss_changed", "loss", "face_index"), &AkGeometrySurfacesEditorProperty::_on_loss_changed);
+			D_METHOD("_on_loss_changed", "loss", "face_index"), &AkGeometry3DSurfacesEditorProperty::_on_loss_changed);
 }
 
-void AkGeometrySurfacesEditorProperty::_notification(int p_what)
+void AkGeometry3DSurfacesEditorProperty::_notification(int p_what)
 {
 	if (p_what == NOTIFICATION_EXIT_TREE)
 	{
@@ -54,13 +54,13 @@ void AkGeometrySurfacesEditorProperty::_notification(int p_what)
 	set_bottom_editor(margins);
 }
 
-PackedStringArray AkGeometrySurfacesEditorProperty::_get_face_group_names()
+PackedStringArray AkGeometry3DSurfacesEditorProperty::_get_face_group_names()
 {
-	AkGeometry* geometry = Object::cast_to<AkGeometry>(get_edited_object());
+	AkGeometry3D* geometry = Object::cast_to<AkGeometry3D>(get_edited_object());
 	return geometry ? get_face_group_names(geometry->get_parent()) : PackedStringArray();
 }
 
-void AkGeometrySurfacesEditorProperty::_rebuild_rows(const PackedStringArray& p_names)
+void AkGeometry3DSurfacesEditorProperty::_rebuild_rows(const PackedStringArray& p_names)
 {
 	if (!root)
 	{
@@ -95,14 +95,15 @@ void AkGeometrySurfacesEditorProperty::_rebuild_rows(const PackedStringArray& p_
 	all_label->set_text("All Surfaces");
 	face_grid->add_child(all_label);
 	all_enabled = memnew(CheckBox);
-	all_enabled->connect("toggled", callable_mp(this, &AkGeometrySurfacesEditorProperty::_on_enable_toggled).bind(-1));
+	all_enabled->connect(
+			"toggled", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_on_enable_toggled).bind(-1));
 	face_grid->add_child(all_enabled);
 	all_texture = memnew(Button);
 	all_texture->set_clip_text(true);
 	all_texture->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	AkWwiseEditorPropertyAcousticTexture::update_button(all_texture, Ref<WwiseAcousticTexture>());
 	all_texture->connect(
-			"pressed", callable_mp(this, &AkGeometrySurfacesEditorProperty::_open_texture_picker).bind(-1));
+			"pressed", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_open_texture_picker).bind(-1));
 	face_grid->add_child(all_texture);
 	HBoxContainer* all_loss_container = memnew(HBoxContainer);
 	all_loss_container->set_h_size_flags(Control::SIZE_EXPAND_FILL);
@@ -111,7 +112,7 @@ void AkGeometrySurfacesEditorProperty::_rebuild_rows(const PackedStringArray& p_
 	all_loss_mixed->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	all_loss_mixed->set_tooltip_text("Click to set the same transmission loss on all surfaces");
 	all_loss_mixed->connect(
-			"pressed", callable_mp(this, &AkGeometrySurfacesEditorProperty::_on_all_loss_mixed_pressed));
+			"pressed", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_on_all_loss_mixed_pressed));
 	all_loss_container->add_child(all_loss_mixed);
 	all_loss = memnew(SpinBox);
 	all_loss->hide();
@@ -121,7 +122,8 @@ void AkGeometrySurfacesEditorProperty::_rebuild_rows(const PackedStringArray& p_
 	all_loss->set_max(1.0);
 	all_loss->set_step(0.01);
 	all_loss->set_tooltip_text("Set Transmission Loss for all surfaces (0 to 1)");
-	all_loss->connect("value_changed", callable_mp(this, &AkGeometrySurfacesEditorProperty::_on_loss_changed).bind(-1));
+	all_loss->connect(
+			"value_changed", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_on_loss_changed).bind(-1));
 	all_loss_container->add_child(all_loss);
 	face_grid->add_child(all_loss_container);
 
@@ -138,7 +140,7 @@ void AkGeometrySurfacesEditorProperty::_rebuild_rows(const PackedStringArray& p_
 
 		CheckBox* enabled = memnew(CheckBox);
 		enabled->set_tooltip_text("Enable Surface");
-		enabled->connect("toggled", callable_mp(this, &AkGeometrySurfacesEditorProperty::_on_enable_toggled).bind(i));
+		enabled->connect("toggled", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_on_enable_toggled).bind(i));
 		face_grid->add_child(enabled);
 		face_enabled.push_back(enabled);
 
@@ -146,7 +148,8 @@ void AkGeometrySurfacesEditorProperty::_rebuild_rows(const PackedStringArray& p_
 		texture->set_clip_text(true);
 		texture->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 		AkWwiseEditorPropertyAcousticTexture::update_button(texture, Ref<WwiseAcousticTexture>());
-		texture->connect("pressed", callable_mp(this, &AkGeometrySurfacesEditorProperty::_open_texture_picker).bind(i));
+		texture->connect(
+				"pressed", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_open_texture_picker).bind(i));
 		face_grid->add_child(texture);
 		face_texture.push_back(texture);
 
@@ -155,13 +158,14 @@ void AkGeometrySurfacesEditorProperty::_rebuild_rows(const PackedStringArray& p_
 		loss->set_max(1.0);
 		loss->set_step(0.01);
 		loss->set_tooltip_text("Transmission Loss (0 to 1)");
-		loss->connect("value_changed", callable_mp(this, &AkGeometrySurfacesEditorProperty::_on_loss_changed).bind(i));
+		loss->connect(
+				"value_changed", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_on_loss_changed).bind(i));
 		face_grid->add_child(loss);
 		face_loss.push_back(loss);
 	}
 }
 
-Array AkGeometrySurfacesEditorProperty::_get_surfaces()
+Array AkGeometry3DSurfacesEditorProperty::_get_surfaces()
 {
 	if (!get_edited_object())
 	{
@@ -186,7 +190,7 @@ Array AkGeometrySurfacesEditorProperty::_get_surfaces()
 	return result;
 }
 
-void AkGeometrySurfacesEditorProperty::_update_property()
+void AkGeometry3DSurfacesEditorProperty::_update_property()
 {
 	if (!root || !get_edited_object())
 	{
@@ -280,7 +284,7 @@ void AkGeometrySurfacesEditorProperty::_update_property()
 	updating = false;
 }
 
-void AkGeometrySurfacesEditorProperty::_open_texture_picker(int p_face_index)
+void AkGeometry3DSurfacesEditorProperty::_open_texture_picker(int p_face_index)
 {
 	if (p_face_index >= static_cast<int>(face_texture.size()))
 	{
@@ -291,13 +295,13 @@ void AkGeometrySurfacesEditorProperty::_open_texture_picker(int p_face_index)
 	picker = memnew(AkWwiseInspectorPicker);
 	add_child(picker);
 	picker->tree->connect("ws_wwise_property_activated",
-			callable_mp(this, &AkGeometrySurfacesEditorProperty::_on_texture_selected).bind(p_face_index));
-	picker->connect("canceled", callable_mp(this, &AkGeometrySurfacesEditorProperty::_on_picker_closed));
-	picker->connect("close_requested", callable_mp(this, &AkGeometrySurfacesEditorProperty::_on_picker_closed));
+			callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_on_texture_selected).bind(p_face_index));
+	picker->connect("canceled", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_on_picker_closed));
+	picker->connect("close_requested", callable_mp(this, &AkGeometry3DSurfacesEditorProperty::_on_picker_closed));
 	picker->open(WwiseObjectType::AcousticTexture, get_global_mouse_position());
 }
 
-void AkGeometrySurfacesEditorProperty::_on_texture_selected(const AkWwiseTreeItem* p_item, int p_face_index)
+void AkGeometry3DSurfacesEditorProperty::_on_texture_selected(const AkWwiseTreeItem* p_item, int p_face_index)
 {
 	if (!picker)
 	{
@@ -321,9 +325,9 @@ void AkGeometrySurfacesEditorProperty::_on_texture_selected(const AkWwiseTreeIte
 	_close_picker();
 }
 
-void AkGeometrySurfacesEditorProperty::_on_picker_closed() { _close_picker(); }
+void AkGeometry3DSurfacesEditorProperty::_on_picker_closed() { _close_picker(); }
 
-void AkGeometrySurfacesEditorProperty::_close_picker()
+void AkGeometry3DSurfacesEditorProperty::_close_picker()
 {
 	if (!picker)
 	{
@@ -335,7 +339,7 @@ void AkGeometrySurfacesEditorProperty::_close_picker()
 	closing_picker->close();
 }
 
-void AkGeometrySurfacesEditorProperty::_on_enable_toggled(bool p_enabled, int p_face_index)
+void AkGeometry3DSurfacesEditorProperty::_on_enable_toggled(bool p_enabled, int p_face_index)
 {
 	if (updating)
 	{
@@ -345,7 +349,7 @@ void AkGeometrySurfacesEditorProperty::_on_enable_toggled(bool p_enabled, int p_
 	_set_surface_values(p_face_index, "enable_surface", p_enabled);
 }
 
-void AkGeometrySurfacesEditorProperty::_on_all_loss_mixed_pressed()
+void AkGeometry3DSurfacesEditorProperty::_on_all_loss_mixed_pressed()
 {
 	all_loss_editing = true;
 	all_loss_mixed->hide();
@@ -353,7 +357,7 @@ void AkGeometrySurfacesEditorProperty::_on_all_loss_mixed_pressed()
 	all_loss->grab_focus();
 }
 
-void AkGeometrySurfacesEditorProperty::_on_loss_changed(double p_loss, int p_face_index)
+void AkGeometry3DSurfacesEditorProperty::_on_loss_changed(double p_loss, int p_face_index)
 {
 	if (updating)
 	{
@@ -363,7 +367,7 @@ void AkGeometrySurfacesEditorProperty::_on_loss_changed(double p_loss, int p_fac
 	_set_surface_values(p_face_index, "transmission_loss", p_loss);
 }
 
-void AkGeometrySurfacesEditorProperty::_set_surface_values(
+void AkGeometry3DSurfacesEditorProperty::_set_surface_values(
 		int p_face_index, const StringName& p_property, const Variant& p_value)
 {
 	Array updated = _get_surfaces();

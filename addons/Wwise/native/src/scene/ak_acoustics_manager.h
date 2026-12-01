@@ -9,8 +9,8 @@
 
 using namespace godot;
 
-class AkRoom;
-class AkPortal;
+class AkRoom3D;
+class AkPortal3D;
 
 class AkAcousticsManager : public Node
 {
@@ -76,15 +76,15 @@ protected:
 public:
 	static void install(Node* p_host);
 	static void notify_wwise_initialized();
-	static void register_room(AkRoom* p_room);
-	static void unregister_room(AkRoom* p_room);
-	static void register_portal(AkPortal* p_portal);
-	static void unregister_portal(AkPortal* p_portal);
-	static void queue_room(AkRoom* p_room, bool p_reset_retry);
-	static void queue_source(AkRoom* p_room);
-	static void queue_portal(AkPortal* p_portal);
+	static void register_room(AkRoom3D* p_room);
+	static void unregister_room(AkRoom3D* p_room);
+	static void register_portal(AkPortal3D* p_portal);
+	static void unregister_portal(AkPortal3D* p_portal);
+	static void queue_room(AkRoom3D* p_room, bool p_reset_retry);
+	static void queue_source(AkRoom3D* p_room);
+	static void queue_portal(AkPortal3D* p_portal);
 	static void notify_room_paths_changed(const SceneTree* p_tree);
-	static void notify_room_changed(AkRoom* p_room);
+	static void notify_room_changed(AkRoom3D* p_room);
 	static const IDs& get_rooms(const SceneTree* p_tree);
 	static const IDs& get_portals(const SceneTree* p_tree);
 	static double get_time(const SceneTree* p_tree);

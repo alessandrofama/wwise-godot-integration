@@ -1,7 +1,7 @@
 #include "ak_geometry_source.h"
 
 #include "core/wwise_logger.h"
-#include "scene/ak_acoustic_volume.h"
+#include "scene/ak_acoustic_volume_3d.h"
 #include <algorithm>
 #include <array>
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -308,7 +308,7 @@ bool append_mesh_surface(const Ref<Mesh>& mesh, int surface_index, Mesh::Primiti
 	return true;
 }
 
-bool collect_volume_faces(AkAcousticVolume* volume, AkGeometryFaceGroups& out)
+bool collect_volume_faces(AkAcousticVolume3D* volume, AkGeometryFaceGroups& out)
 {
 	out.names = volume->get_face_names();
 	std::array<AkAcousticVolumeFace, 6> faces = volume->get_faces();
@@ -383,7 +383,7 @@ bool collect_mesh_surfaces(MeshInstance3D* mesh_instance, AkGeometryFaceGroups& 
 			if (p_report_errors &&
 					(primitive_type == Mesh::PRIMITIVE_TRIANGLES || primitive_type == Mesh::PRIMITIVE_TRIANGLE_STRIP))
 			{
-				WwiseLogger::warning_format("AkGeometry could not read triangle surface %d from mesh '%s'.",
+				WwiseLogger::warning_format("AkGeometry3D could not read triangle surface %d from mesh '%s'.",
 						surface_index, mesh->get_name());
 			}
 		}
@@ -415,7 +415,7 @@ bool collect_mesh_surfaces(MeshInstance3D* mesh_instance, AkGeometryFaceGroups& 
 		if (p_report_errors)
 		{
 			WwiseLogger::error_format(
-					"MeshInstance3D '%s' has no usable triangle surfaces for AkGeometry.", mesh_instance->get_path());
+					"MeshInstance3D '%s' has no usable triangle surfaces for AkGeometry3D.", mesh_instance->get_path());
 		}
 
 		return false;
@@ -458,14 +458,14 @@ void append_collision_shape(CollisionShape3D* collision_shape, const Transform3D
 
 		if (p_report_errors && out.triangles.size() == triangle_count_before)
 		{
-			WwiseLogger::warning_format("AkGeometry could not read usable shape data from CollisionShape3D '%s'.",
+			WwiseLogger::warning_format("AkGeometry3D could not read usable shape data from CollisionShape3D '%s'.",
 					collision_shape->get_path());
 		}
 	}
 	else if (p_report_errors)
 	{
 		WwiseLogger::warning_format(
-				"AkGeometry found no shape resource on CollisionShape3D '%s'.", collision_shape->get_path());
+				"AkGeometry3D found no shape resource on CollisionShape3D '%s'.", collision_shape->get_path());
 	}
 }
 
@@ -522,7 +522,7 @@ bool collect_face_groups(Node* parent, AkGeometryFaceGroups& out, bool p_report_
 {
 	out = AkGeometryFaceGroups();
 
-	if (AkAcousticVolume* volume = Object::cast_to<AkAcousticVolume>(parent))
+	if (AkAcousticVolume3D* volume = Object::cast_to<AkAcousticVolume3D>(parent))
 	{
 		return collect_volume_faces(volume, out);
 	}

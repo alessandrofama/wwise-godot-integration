@@ -1,7 +1,7 @@
-#include "ak_portal_gizmo_plugin.h"
+#include "ak_portal_3d_gizmo_plugin.h"
 #include "ak_acoustics_draw_utils.h"
-#include "scene/ak_portal.h"
-#include "scene/ak_room.h"
+#include "scene/ak_portal_3d.h"
+#include "scene/ak_room_3d.h"
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/editor_selection.hpp>
@@ -105,7 +105,7 @@ Ref<ArrayMesh> make_portal_tunnel(const PortalCorners& p_corners, const PortalRi
 }
 } //namespace
 
-void AkPortalGizmoPlugin::update_portal_labels(AkPortal* p_portal, AkRoom* p_front_room, AkRoom* p_back_room)
+void AkPortal3DGizmoPlugin::update_portal_labels(AkPortal3D* p_portal, AkRoom3D* p_front_room, AkRoom3D* p_back_room)
 {
 	const uint64_t portal_id = p_portal->get_instance_id();
 	const Transform3D world = p_portal->get_global_transform();
@@ -121,10 +121,11 @@ void AkPortalGizmoPlugin::update_portal_labels(AkPortal* p_portal, AkRoom* p_fro
 
 	if (inserted)
 	{
-		p_portal->connect("tree_exiting", callable_mp(this, &AkPortalGizmoPlugin::remove_portal_labels).bind(portal_id),
+		p_portal->connect("tree_exiting",
+				callable_mp(this, &AkPortal3DGizmoPlugin::remove_portal_labels).bind(portal_id),
 				Object::CONNECT_ONE_SHOT);
 		p_portal->connect(
-				"visibility_changed", callable_mp(this, &AkPortalGizmoPlugin::hide_portal_labels).bind(portal_id));
+				"visibility_changed", callable_mp(this, &AkPortal3DGizmoPlugin::hide_portal_labels).bind(portal_id));
 	}
 
 	const bool upside_down = world.basis.get_column(1).y < 0;
@@ -132,7 +133,7 @@ void AkPortalGizmoPlugin::update_portal_labels(AkPortal* p_portal, AkRoom* p_fro
 	const auto centers = p_portal->get_box_face_centers();
 	const Vector3 up(0, p_portal->get_box_size().y * 0.5f, 0);
 	const Vector3 anchors[] = { centers[5] + up, centers[4] - up };
-	AkRoom* rooms[] = { p_front_room, p_back_room };
+	AkRoom3D* rooms[] = { p_front_room, p_back_room };
 	const Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
 
 	for (int side = 0; side < 2; ++side)
@@ -179,9 +180,9 @@ void AkPortalGizmoPlugin::update_portal_labels(AkPortal* p_portal, AkRoom* p_fro
 	}
 }
 
-AkPortalGizmoPlugin::AkPortalGizmoPlugin() { create_handle_material("portal_resize_handles"); }
+AkPortal3DGizmoPlugin::AkPortal3DGizmoPlugin() { create_handle_material("portal_resize_handles"); }
 
-AkPortalGizmoPlugin::~AkPortalGizmoPlugin()
+AkPortal3DGizmoPlugin::~AkPortal3DGizmoPlugin()
 {
 	while (!portal_labels.empty())
 	{
@@ -189,7 +190,7 @@ AkPortalGizmoPlugin::~AkPortalGizmoPlugin()
 	}
 }
 
-void AkPortalGizmoPlugin::remove_portal_labels(uint64_t p_portal_id)
+void AkPortal3DGizmoPlugin::remove_portal_labels(uint64_t p_portal_id)
 {
 	auto entry = portal_labels.find(p_portal_id);
 
@@ -207,18 +208,18 @@ void AkPortalGizmoPlugin::remove_portal_labels(uint64_t p_portal_id)
 		}
 	}
 
-	if (auto* portal = Object::cast_to<AkPortal>(ObjectDB::get_instance(p_portal_id)))
+	if (auto* portal = Object::cast_to<AkPortal3D>(ObjectDB::get_instance(p_portal_id)))
 	{
 		portal->disconnect(
-				"visibility_changed", callable_mp(this, &AkPortalGizmoPlugin::hide_portal_labels).bind(p_portal_id));
+				"visibility_changed", callable_mp(this, &AkPortal3DGizmoPlugin::hide_portal_labels).bind(p_portal_id));
 	}
 
 	portal_labels.erase(entry);
 }
 
-void AkPortalGizmoPlugin::set_undo_redo_manager(EditorUndoRedoManager* p_undo_redo) { undo_redo = p_undo_redo; }
+void AkPortal3DGizmoPlugin::set_undo_redo_manager(EditorUndoRedoManager* p_undo_redo) { undo_redo = p_undo_redo; }
 
-void AkPortalGizmoPlugin::hide_portal_labels(uint64_t p_portal_id)
+void AkPortal3DGizmoPlugin::hide_portal_labels(uint64_t p_portal_id)
 {
 	const auto entry = portal_labels.find(p_portal_id);
 
@@ -236,15 +237,15 @@ void AkPortalGizmoPlugin::hide_portal_labels(uint64_t p_portal_id)
 	}
 }
 
-bool AkPortalGizmoPlugin::_has_gizmo(Node3D* p_node) const { return Object::cast_to<AkPortal>(p_node) != nullptr; }
-String AkPortalGizmoPlugin::_get_gizmo_name() const { return "AkPortal"; }
-int32_t AkPortalGizmoPlugin::_get_priority() const { return -1; }
+bool AkPortal3DGizmoPlugin::_has_gizmo(Node3D* p_node) const { return Object::cast_to<AkPortal3D>(p_node) != nullptr; }
+String AkPortal3DGizmoPlugin::_get_gizmo_name() const { return "AkPortal3D"; }
+int32_t AkPortal3DGizmoPlugin::_get_priority() const { return -1; }
 
-void AkPortalGizmoPlugin::_redraw(const Ref<EditorNode3DGizmo>& p_gizmo)
+void AkPortal3DGizmoPlugin::_redraw(const Ref<EditorNode3DGizmo>& p_gizmo)
 {
 	using namespace AkAcousticsDrawUtils;
 	p_gizmo->clear();
-	AkPortal* portal = Object::cast_to<AkPortal>(p_gizmo->get_node_3d());
+	AkPortal3D* portal = Object::cast_to<AkPortal3D>(p_gizmo->get_node_3d());
 
 	if (!portal)
 	{
@@ -252,8 +253,8 @@ void AkPortalGizmoPlugin::_redraw(const Ref<EditorNode3DGizmo>& p_gizmo)
 	}
 
 	const bool valid = portal->is_portal_placement_valid();
-	AkRoom* front_room = portal->get_front_room();
-	AkRoom* back_room = portal->get_back_room();
+	AkRoom3D* front_room = portal->get_front_room();
+	AkRoom3D* back_room = portal->get_back_room();
 	const Color accent = portal_connected_color();
 	const Color outline = valid ? accent : portal_invalid_outline_color();
 	const Color front_color = valid && !front_room ? portal_disconnected_color() : outline;
@@ -347,17 +348,17 @@ void AkPortalGizmoPlugin::_redraw(const Ref<EditorNode3DGizmo>& p_gizmo)
 	update_portal_labels(portal, front_room, back_room);
 }
 
-String AkPortalGizmoPlugin::_get_handle_name(const Ref<EditorNode3DGizmo>&, int32_t p_id, bool) const
+String AkPortal3DGizmoPlugin::_get_handle_name(const Ref<EditorNode3DGizmo>&, int32_t p_id, bool) const
 {
 	static const char* names[] = { "Resize +X", "Resize -X", "Resize +Y", "Resize -Y", "Resize +Z", "Resize -Z" };
 	return p_id >= 0 && p_id < 6 ? String(names[p_id]) : String();
 }
 
-Variant AkPortalGizmoPlugin::_get_handle_value(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t, bool) const
+Variant AkPortal3DGizmoPlugin::_get_handle_value(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t, bool) const
 {
 	Dictionary value;
 
-	if (AkPortal* portal = Object::cast_to<AkPortal>(p_gizmo->get_node_3d()))
+	if (AkPortal3D* portal = Object::cast_to<AkPortal3D>(p_gizmo->get_node_3d()))
 	{
 		value["transform"] = portal->get_transform();
 		value["size"] = portal->get_box_size();
@@ -367,9 +368,9 @@ Variant AkPortalGizmoPlugin::_get_handle_value(const Ref<EditorNode3DGizmo>& p_g
 	return value;
 }
 
-void AkPortalGizmoPlugin::_begin_handle_action(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t p_id, bool)
+void AkPortal3DGizmoPlugin::_begin_handle_action(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t p_id, bool)
 {
-	AkPortal* portal = Object::cast_to<AkPortal>(p_gizmo->get_node_3d());
+	AkPortal3D* portal = Object::cast_to<AkPortal3D>(p_gizmo->get_node_3d());
 
 	drag = {};
 	if (portal && p_id >= 0 && p_id < 6)
@@ -384,10 +385,10 @@ void AkPortalGizmoPlugin::_begin_handle_action(const Ref<EditorNode3DGizmo>& p_g
 	}
 }
 
-void AkPortalGizmoPlugin::_set_handle(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t p_id, bool p_secondary,
+void AkPortal3DGizmoPlugin::_set_handle(const Ref<EditorNode3DGizmo>& p_gizmo, int32_t p_id, bool p_secondary,
 		Camera3D* p_camera, const Vector2& p_screen_pos)
 {
-	AkPortal* portal = Object::cast_to<AkPortal>(p_gizmo->get_node_3d());
+	AkPortal3D* portal = Object::cast_to<AkPortal3D>(p_gizmo->get_node_3d());
 
 	if (!portal || !p_camera || p_id < 0 || p_id >= 6)
 	{
@@ -432,11 +433,11 @@ void AkPortalGizmoPlugin::_set_handle(const Ref<EditorNode3DGizmo>& p_gizmo, int
 	portal->set_box_state(transform, size, Vector3());
 }
 
-void AkPortalGizmoPlugin::_commit_handle(
+void AkPortal3DGizmoPlugin::_commit_handle(
 		const Ref<EditorNode3DGizmo>& p_gizmo, int32_t, bool, const Variant& p_restore, bool p_cancel)
 {
 	drag = {};
-	AkPortal* portal = Object::cast_to<AkPortal>(p_gizmo->get_node_3d());
+	AkPortal3D* portal = Object::cast_to<AkPortal3D>(p_gizmo->get_node_3d());
 
 	if (!portal || p_restore.get_type() != Variant::DICTIONARY)
 	{
@@ -463,7 +464,7 @@ void AkPortalGizmoPlugin::_commit_handle(
 					!old_size.is_equal_approx(portal->get_box_size()) ||
 					!old_center.is_equal_approx(portal->get_box_center())))
 	{
-		undo_redo->create_action("Resize AkPortal", UndoRedo::MERGE_DISABLE, portal);
+		undo_redo->create_action("Resize AkPortal3D", UndoRedo::MERGE_DISABLE, portal);
 		undo_redo->add_do_method(
 				portal, "set_box_state", portal->get_transform(), portal->get_box_size(), portal->get_box_center());
 		undo_redo->add_undo_method(portal, "set_box_state", old_transform, old_size, old_center);
