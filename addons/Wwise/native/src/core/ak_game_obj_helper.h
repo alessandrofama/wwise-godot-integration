@@ -26,14 +26,17 @@ public:
 		}
 	}
 
-	static void set_position(const Node3D* p_game_object, Transform3D& p_cached_transform)
+	static void set_position(const Node3D* p_game_object, Transform3D& p_cached_transform, bool& p_has_cached_transform)
 	{
-		Transform3D current = p_game_object->get_global_transform();
+		const Transform3D current = p_game_object->get_global_transform();
 
-		if (!current.is_equal_approx(p_cached_transform))
+		if (!p_has_cached_transform || !current.is_equal_approx(p_cached_transform))
 		{
-			Wwise::get_singleton()->set_3d_position(p_game_object, current);
-			p_cached_transform = current;
+			if (Wwise::get_singleton()->set_3d_position(p_game_object, current))
+			{
+				p_cached_transform = current;
+				p_has_cached_transform = true;
+			}
 		}
 	}
 };
