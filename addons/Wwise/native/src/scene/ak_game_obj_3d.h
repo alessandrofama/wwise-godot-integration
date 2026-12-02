@@ -30,7 +30,8 @@ protected:
 				if (!is_registered)
 					return;
 
-				AkGameObjHelper::set_position(game_object, cached_transform);
+				has_cached_transform = false;
+				AkGameObjHelper::set_position(game_object, cached_transform, has_cached_transform);
 
 				set_process(true);
 				break;
@@ -39,7 +40,7 @@ protected:
 			{
 				if (is_registered && game_object)
 				{
-					AkGameObjHelper::set_position(game_object, cached_transform);
+					AkGameObjHelper::set_position(game_object, cached_transform, has_cached_transform);
 				}
 				break;
 			}
@@ -58,5 +59,6 @@ protected:
 private:
 	Node3D* game_object{ nullptr };
 	bool is_registered{ false };
+	bool has_cached_transform{ false };
 	Transform3D cached_transform{};
 };
