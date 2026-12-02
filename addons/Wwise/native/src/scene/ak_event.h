@@ -5,6 +5,7 @@
 #include "core/utils.h"
 #include "core/wwise_gdextension.h"
 #include "scene/ak_environment_data.h"
+#include "scene/ak_spatial_2d.h"
 #include <AK/SoundEngine/Common/AkTypes.h>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -13,9 +14,9 @@
 
 using namespace godot;
 
-class AkEvent2D : public Node2D
+class AkEvent2D : public AkSpatial2D
 {
-	GDCLASS(AkEvent2D, Node2D);
+	GDCLASS(AkEvent2D, AkSpatial2D);
 
 protected:
 	static void _bind_methods();

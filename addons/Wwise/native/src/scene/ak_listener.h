@@ -2,14 +2,15 @@
 
 #include "core/utils.h"
 #include "core/wwise_gdextension.h"
+#include "scene/ak_spatial_2d.h"
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 
 using namespace godot;
 
-class AkListener2D : public Node2D
+class AkListener2D : public AkSpatial2D
 {
-	GDCLASS(AkListener2D, Node2D);
+	GDCLASS(AkListener2D, AkSpatial2D);
 
 protected:
 	static void _bind_methods();

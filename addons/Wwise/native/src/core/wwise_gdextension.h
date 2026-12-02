@@ -28,6 +28,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/templates/hash_set.hpp>
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <memory>
@@ -64,6 +65,7 @@ private:
 	WwiseIOHook low_level_io;
 	AkSoundEngineHooks se_hooks{};
 	static HashSet<AkGameObjectID> registered_game_objects;
+	AkSpatialPlane2D spatial_plane_2d = AkSpatialPlane2D::XY;
 
 public:
 	Wwise();
@@ -101,11 +103,11 @@ public:
 	void set_random_seed(const unsigned int seed);
 
 	bool set_3d_position(const Node* game_object, const Transform3D& transform_3d);
-	bool set_2d_position(const Node* game_object, const Transform2D& transform_2d, const real_t z_depth);
+	bool set_2d_position(const Node* game_object, const Transform2D& transform_2d, const real_t plane_offset);
 	bool set_multiple_positions_3d(const Node* game_object, const TypedArray<Transform3D>& positions,
 			int64_t num_positions, const AkUtils::MultiPositionType multi_position_type);
 	bool set_multiple_positions_2d(const Node* game_object, const TypedArray<Transform2D>& positions,
-			const TypedArray<real_t>& z_depths, int64_t num_positions,
+			const TypedArray<real_t>& plane_offsets, int64_t num_positions,
 			const AkUtils::MultiPositionType multi_position_type);
 	bool set_game_object_radius(const Node* game_object, const float outer_radius, const float inner_radius);
 

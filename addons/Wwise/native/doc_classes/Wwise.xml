@@ -500,10 +500,10 @@
 			<return type="bool" />
 			<param index="0" name="game_object" type="Node" />
 			<param index="1" name="transform_2d" type="Transform2D" />
-			<param index="2" name="z_depth" type="float" />
+			<param index="2" name="plane_offset" type="float" />
 			<description>
-				Sets the 3D position of the given [param game_object] with the given [param transform_2d] and [param z_depth]. 
-				Use the [param z_depth] parameter to position the game object on the (virtual) z-axis.
+				Sets the 3D position of the given [param game_object] with the given [param transform_2d] and [param plane_offset].
+				Pass the transform in world coordinates, usually [method Node2D.get_global_transform]. [param plane_offset] is the signed distance perpendicular to the configured 2D plane: it maps to Wwise negative Z in XY mode and positive Y in XZ mode.
 				Calls [code]AK::SoundEngine::SetPosition[/code].
 				Returns [code]true[/code] if setting the position succeeded.
 			</description>
@@ -667,13 +667,13 @@
 			<return type="bool" />
 			<param index="0" name="game_object" type="Node" />
 			<param index="1" name="positions" type="Transform2D[]" />
-			<param index="2" name="z_depths" type="float[]" />
+			<param index="2" name="plane_offsets" type="float[]" />
 			<param index="3" name="num_positions" type="int" />
 			<param index="4" name="multi_position_type" type="int" enum="AkUtils.MultiPositionType" />
 			<description>
 				Sets the 3D position of the given [param game_object] with the given [param positions] array. 
 				Specify the number of position with [param num_positions] and the position type with [enum AkUtils.MultiPositionType].
-				Use the [param z_depths] parameter to position the game object on the (virtual) z-axis.
+				Each transform and corresponding [param plane_offsets] entry is converted using the selected 2D plane mapping described by [method set_2d_position].
 				Calls [code]AK::SoundEngine::SetMultiplePositions[/code].
 				Returns [code]true[/code] if succeeded.
 			</description>
