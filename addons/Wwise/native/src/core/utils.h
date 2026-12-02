@@ -49,6 +49,12 @@ enum SampleRate
 	RATE_48000
 };
 
+enum class AkSpatialPlane2D
+{
+	XY,
+	XZ
+};
+
 static const char* wwise_error_string(AKRESULT errcode)
 {
 	switch (errcode)
@@ -313,14 +319,23 @@ static inline void godot_transform3d_to_ak_sound_position(const Transform3D& tra
 }
 
 static inline void godot_transform2d_to_ak_sound_position(
-		const Transform2D& transform, const real_t z_depth, AkSoundPosition& out_sound_pos)
+		const Transform2D& transform, const real_t plane_offset, const AkSpatialPlane2D plane,
+		AkSoundPosition& out_sound_pos)
 {
 	const Vector2 origin = transform.get_origin();
-	const Vector3 pos = Vector3(origin.x, origin.y, z_depth);
-	const Vector3 fwd = Vector3(transform.columns[1].x, 0, transform.columns[1].y).normalized();
-	const Vector3 up = Vector3(0, 1, 0);
+	const Vector2 y_basis =
+			transform.columns[1].length_squared() <= CMP_EPSILON2 ? Vector2(0, 1) : transform.columns[1].normalized();
 
-	out_sound_pos.Set(godot_to_ak_position(pos), godot_to_ak_orientation(fwd), godot_to_ak_orientation(up));
+	const bool use_xz_plane = plane == AkSpatialPlane2D::XZ;
+	const AkVector64 ak_position = use_xz_plane
+			? AkVector64{ (AkReal64)origin.x, (AkReal64)plane_offset, (AkReal64)-origin.y }
+			: AkVector64{ (AkReal64)origin.x, (AkReal64)-origin.y, (AkReal64)-plane_offset };
+	const AkVector ak_forward =
+			use_xz_plane ? AkVector{ (AkReal32)-y_basis.x, 0.0f, (AkReal32)y_basis.y } : AkVector{ 0.0f, 0.0f, 1.0f };
+	const AkVector ak_up =
+			use_xz_plane ? AkVector{ 0.0f, 1.0f, 0.0f } : AkVector{ (AkReal32)-y_basis.x, (AkReal32)y_basis.y, 0.0f };
+
+	out_sound_pos.Set(ak_position, ak_forward, ak_up);
 }
 
 static inline bool find_matching_vertex(Vector3 vertex, Dictionary vert_dict, int64_t& out_idx)
