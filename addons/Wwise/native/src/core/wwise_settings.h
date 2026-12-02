@@ -51,6 +51,7 @@ public:
 		StringName log_level = "wwise/integration/log_level";
 		StringName waapi_ip = "wwise/integration/waapi_ip";
 		StringName waapi_port = "wwise/integration/waapi_port";
+		StringName spatial_plane_2d = "wwise/integration/spatial_plane_2d";
 	};
 
 	struct ProjectSettings

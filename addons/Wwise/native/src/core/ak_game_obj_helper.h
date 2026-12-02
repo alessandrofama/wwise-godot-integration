@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/wwise_gdextension.h"
+#include <godot_cpp/core/math.hpp>
 
 class AkGameObjHelper
 {
@@ -15,14 +16,21 @@ public:
 		return Wwise::get_singleton()->unregister_game_obj(p_game_object);
 	}
 
-	static void set_position(const Node2D* p_game_object, Transform2D& p_cached_transform)
+	static void set_position(
+			const Node2D* p_game_object, const real_t p_plane_offset, Transform2D& p_cached_transform,
+			real_t& p_cached_plane_offset, bool& p_has_cached_transform)
 	{
-		Transform2D current = p_game_object->get_global_transform();
+		const Transform2D current = p_game_object->get_global_transform();
 
-		if (!current.is_equal_approx(p_cached_transform))
+		if (!p_has_cached_transform || !current.is_equal_approx(p_cached_transform) ||
+				!Math::is_equal_approx(p_plane_offset, p_cached_plane_offset))
 		{
-			Wwise::get_singleton()->set_2d_position(p_game_object, current, 0);
-			p_cached_transform = current;
+			if (Wwise::get_singleton()->set_2d_position(p_game_object, current, p_plane_offset))
+			{
+				p_cached_transform = current;
+				p_cached_plane_offset = p_plane_offset;
+				p_has_cached_transform = true;
+			}
 		}
 	}
 

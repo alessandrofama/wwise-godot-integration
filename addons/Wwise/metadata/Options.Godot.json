@@ -71,6 +71,18 @@
 		  "Type": "Integer",
 		  "Doc": "Port used to connect to the Wwise Authoring API.",
 		  "DefaultValue": 8080
+		},
+		{
+		  "Name": "spatial_plane_2d",
+		  "DisplayName": "2D Spatial Plane",
+		  "Visibility": "Default",
+		  "Type": "Integer",
+		  "Doc": "Choose how Godot 2D positions and orientation map into Wwise. XY side view maps position (x,y,offset) to (x,-y,-offset), keeps forward along the plane normal, and maps local -Y to up. XZ top down maps position to (x,offset,-y), maps local -Y to forward, and keeps up along the plane normal. XY is the default. Changes take effect after restarting the game.",
+		  "DefaultValue": 0,
+		  "AllowedValues": [
+			{ "Value": "XY side view", "DisplayName": "XY side view" },
+			{ "Value": "XZ top down", "DisplayName": "XZ top down" }
+		  ]
 		}
 	  ]
 	},

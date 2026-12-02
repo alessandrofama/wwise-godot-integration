@@ -93,12 +93,12 @@ void Wwise::_bind_methods()
 	ClassDB::bind_method(D_METHOD("set_random_seed", "seed"), &Wwise::set_random_seed);
 	ClassDB::bind_method(D_METHOD("set_3d_position", "game_object", "transform_3d"), &Wwise::set_3d_position);
 	ClassDB::bind_method(
-			D_METHOD("set_2d_position", "game_object", "transform_2d", "z_depth"), &Wwise::set_2d_position);
+			D_METHOD("set_2d_position", "game_object", "transform_2d", "plane_offset"), &Wwise::set_2d_position);
 	ClassDB::bind_method(
 			D_METHOD("set_multiple_positions_3d", "game_object", "positions", "num_positions", "multi_position_type"),
 			&Wwise::set_multiple_positions_3d);
-	ClassDB::bind_method(D_METHOD("set_multiple_positions_2d", "game_object", "positions", "z_depths", "num_positions",
-								 "multi_position_type"),
+	ClassDB::bind_method(D_METHOD("set_multiple_positions_2d", "game_object", "positions", "plane_offsets",
+								 "num_positions", "multi_position_type"),
 			&Wwise::set_multiple_positions_2d);
 	ClassDB::bind_method(D_METHOD("set_game_object_radius", "game_object", "outer_radius", "inner_radius"),
 			&Wwise::set_game_object_radius);
@@ -213,6 +213,7 @@ void Wwise::init()
 		WwiseLogger::log_format(
 				"WwiseGodot: Wwise(R) SDK %s Build %d.", AK_WWISESDK_VERSIONNAME_SHORT, AK_WWISESDK_VERSION_BUILD);
 	}
+
 	WwiseSettings* project_settings = WwiseSettings::get_singleton();
 
 	String root_output_path = project_settings->get_setting(project_settings->integration_settings.root_output_path);
@@ -271,14 +272,14 @@ void Wwise::init()
 	}
 #endif
 
+	spatial_plane_2d = static_cast<AkSpatialPlane2D>(static_cast<int64_t>(
+			project_settings->get_setting(project_settings->integration_settings.spatial_plane_2d, 0)));
+
 	AkBankManager::load_init_bank();
 	AkAcousticsManager::notify_wwise_initialized();
 }
 
-void Wwise::install_acoustics_manager(Node* p_host)
-{
-	AkAcousticsManager::install(p_host);
-}
+void Wwise::install_acoustics_manager(Node* p_host) { AkAcousticsManager::install(p_host); }
 
 void Wwise::render_audio()
 {
@@ -522,12 +523,12 @@ bool Wwise::set_3d_position(const Node* game_object, const Transform3D& transfor
 	return ERROR_CHECK(AK::SoundEngine::SetPosition(id, sound_pos));
 }
 
-bool Wwise::set_2d_position(const Node* game_object, const Transform2D& transform_2d, const real_t z_depth)
+bool Wwise::set_2d_position(const Node* game_object, const Transform2D& transform_2d, const real_t plane_offset)
 {
 	AkGameObjectID id = get_ak_game_object_id(game_object);
 
 	AkSoundPosition sound_pos{};
-	godot_transform2d_to_ak_sound_position(transform_2d, z_depth, sound_pos);
+	godot_transform2d_to_ak_sound_position(transform_2d, plane_offset, spatial_plane_2d, sound_pos);
 
 	return ERROR_CHECK(AK::SoundEngine::SetPosition(id, sound_pos));
 }
@@ -536,7 +537,8 @@ bool Wwise::set_multiple_positions_3d(const Node* game_object, const TypedArray<
 		int64_t num_positions, const AkUtils::MultiPositionType multi_position_type)
 {
 	ERR_FAIL_COND_V(num_positions < 0 || num_positions > positions.size() ||
-			num_positions > static_cast<int64_t>(std::numeric_limits<AkUInt16>::max()), false);
+					num_positions > static_cast<int64_t>(std::numeric_limits<AkUInt16>::max()),
+			false);
 	const AkUInt16 ak_num_positions = static_cast<AkUInt16>(num_positions);
 	AkGameObjectID id = get_ak_game_object_id(game_object);
 
@@ -552,11 +554,12 @@ bool Wwise::set_multiple_positions_3d(const Node* game_object, const TypedArray<
 }
 
 bool Wwise::set_multiple_positions_2d(const Node* game_object, const TypedArray<Transform2D>& positions,
-		const TypedArray<real_t>& z_depths, int64_t num_positions,
+		const TypedArray<real_t>& plane_offsets, int64_t num_positions,
 		const AkUtils::MultiPositionType multi_position_type)
 {
-	ERR_FAIL_COND_V(num_positions < 0 || num_positions > positions.size() || num_positions > z_depths.size() ||
-			num_positions > static_cast<int64_t>(std::numeric_limits<AkUInt16>::max()), false);
+	ERR_FAIL_COND_V(num_positions < 0 || num_positions > positions.size() || num_positions > plane_offsets.size() ||
+					num_positions > static_cast<int64_t>(std::numeric_limits<AkUInt16>::max()),
+			false);
 	const AkUInt16 ak_num_positions = static_cast<AkUInt16>(num_positions);
 	AkGameObjectID id = get_ak_game_object_id(game_object);
 
@@ -564,7 +567,7 @@ bool Wwise::set_multiple_positions_2d(const Node* game_object, const TypedArray<
 	for (int64_t i = 0; i < num_positions; i++)
 	{
 		const Transform2D& transform = positions[i];
-		godot_transform2d_to_ak_sound_position(transform, z_depths[i], ak_positions[i]);
+		godot_transform2d_to_ak_sound_position(transform, plane_offsets[i], spatial_plane_2d, ak_positions[i]);
 	}
 
 	return ERROR_CHECK(AK::SoundEngine::SetMultiplePositions(
