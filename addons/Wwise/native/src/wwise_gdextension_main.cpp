@@ -133,6 +133,7 @@ void register_wwise_types(ModuleInitializationLevel p_level)
 		ClassDB::register_class<WwisePluginInfo>();
 		ClassDB::register_class<WwisePlatformInfo>();
 
+		ClassDB::register_abstract_class<AkSpatial2D>();
 		ClassDB::register_class<AkGameObj>();
 		ClassDB::register_class<AkGameObj2D>();
 		ClassDB::register_class<AkGameObj3D>();
