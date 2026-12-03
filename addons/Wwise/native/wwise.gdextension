@@ -87,5 +87,4 @@ AkBank = "res://addons/Wwise/editor/theme/dark/images/ObjectIcons_Project_nor.sv
 AkGeometry3D = "res://addons/Wwise/editor/theme/dark/images/ObjectIcons_Project_nor.svg"
 AkPortal3D = "res://addons/Wwise/editor/theme/dark/images/ObjectIcons_Project_nor.svg"
 AkRoom3D = "res://addons/Wwise/editor/theme/dark/images/ObjectIcons_Project_nor.svg"
-AkEarlyReflections = "res://addons/Wwise/editor/theme/dark/images/ObjectIcons_Project_nor.svg"
 AkAcousticVolume3D = "res://addons/Wwise/editor/theme/dark/images/ObjectIcons_Project_nor.svg"
