@@ -572,9 +572,9 @@
 			<param index="2" name="num_send_values" type="int" />
 			<description>
 				Sets the Auxiliary Buses to route the specified [param game_object]. 
-				Pass an Array of Dictionaries to [param ak_aux_send_values] that will represent environments. 
+				Pass an Array of Dictionaries to [param ak_aux_send_values] that will represent auxiliary sends.
 				The Dictionaries should contain the keys [code]aux_bus_id[/code] (the Aux Bus ID) and [code]control_value[/code] (float representing the attenuation or amplification factor applied to the volume of the sound going through the auxiliary bus).
-				Pass the number of environments to [param num_send_values], 0 to clear the game object's auxiliary send.
+				Pass the number of auxiliary sends to [param num_send_values], 0 to clear the game object's auxiliary sends.
 				Calls [code]AK::SoundEngine::SetGameObjectAuxSendValues[/code].
 				Returns [code]true[/code] if succeeded.
 			</description>
