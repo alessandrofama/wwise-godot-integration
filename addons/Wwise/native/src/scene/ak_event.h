@@ -4,7 +4,6 @@
 #include "core/types/wwise_event.h"
 #include "core/utils.h"
 #include "core/wwise_gdextension.h"
-#include "scene/ak_environment_data.h"
 #include "scene/ak_spatial_2d.h"
 #include <AK/SoundEngine/Common/AkTypes.h>
 #include <godot_cpp/classes/node2d.hpp>
@@ -76,10 +75,8 @@ private:
 	Ref<WwiseEvent> event;
 	unsigned int stop_fade_time{};
 	AkUtils::AkCurveInterpolation interpolation_mode = AkUtils::AkCurveInterpolation::AK_CURVE_LINEAR;
-	bool is_environment_aware{};
 	int callback_type{};
 	Callable cookie;
-	bool is_editor{};
 
 	AkUtils::GameEvent trigger_on = AkUtils::GameEvent::GAMEEVENT_NONE;
 	AkUtils::GameEvent stop_on = AkUtils::GameEvent::GAMEEVENT_NONE;
@@ -89,13 +86,10 @@ private:
 	uint64_t room_id = INVALID_ROOM_ID;
 
 public:
-	AkEnvironmentData* environment_data = nullptr;
-
 	AkEvent3D();
 	virtual void _enter_tree() override;
 	virtual void _ready() override;
 	virtual void _exit_tree() override;
-	virtual void _process(double delta) override;
 
 	void handle_game_event(AkUtils::GameEvent game_event);
 
@@ -118,9 +112,6 @@ public:
 
 	void set_stop_on(AkUtils::GameEvent stop_on);
 	AkUtils::GameEvent get_stop_on() const;
-
-	void set_is_environment_aware(bool is_environment_aware);
-	bool get_is_environment_aware() const;
 
 	void set_room_id(uint64_t room_id);
 	uint64_t get_room_id() const;
