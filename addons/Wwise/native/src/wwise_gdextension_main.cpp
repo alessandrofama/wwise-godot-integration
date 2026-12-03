@@ -30,7 +30,6 @@
 #include "scene/ak_acoustic_volume_3d.cpp"
 #include "scene/ak_acoustics_manager.cpp"
 #include "scene/ak_bank.cpp"
-#include "scene/ak_early_reflections.cpp"
 #include "scene/ak_event.cpp"
 #include "scene/ak_game_obj.h"
 #include "scene/ak_game_obj_2d.h"
@@ -145,7 +144,6 @@ void register_wwise_types(ModuleInitializationLevel p_level)
 		ClassDB::register_class<AkPortal3D>();
 		ClassDB::register_class<AkGeometry3D>();
 		ClassDB::register_class<AkRoom3D>();
-		ClassDB::register_class<AkEarlyReflections>();
 		ClassDB::register_class<AkAcousticVolume3D>();
 		ClassDB::register_internal_class<AkAcousticsManager>();
 	}
