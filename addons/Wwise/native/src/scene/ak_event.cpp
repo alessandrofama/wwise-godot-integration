@@ -174,9 +174,6 @@ void AkEvent3D::_bind_methods()
 	ClassDB::bind_method(D_METHOD("get_trigger_on"), &AkEvent3D::get_trigger_on);
 	ClassDB::bind_method(D_METHOD("set_stop_on", "stop_on"), &AkEvent3D::set_stop_on);
 	ClassDB::bind_method(D_METHOD("get_stop_on"), &AkEvent3D::get_stop_on);
-	ClassDB::bind_method(
-			D_METHOD("set_is_environment_aware", "is_environment_aware"), &AkEvent3D::set_is_environment_aware);
-	ClassDB::bind_method(D_METHOD("get_is_environment_aware"), &AkEvent3D::get_is_environment_aware);
 	ClassDB::bind_method(D_METHOD("set_room_id", "room_id"), &AkEvent3D::set_room_id);
 	ClassDB::bind_method(D_METHOD("get_room_id"), &AkEvent3D::get_room_id);
 	ClassDB::bind_method(D_METHOD("get_playing_id"), &AkEvent3D::get_playing_id);
@@ -192,8 +189,6 @@ void AkEvent3D::_bind_methods()
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "interpolation_mode", PROPERTY_HINT_ENUM,
 						 "LOG3,SINE,LOG1,INVSCURVE,LINEAR,SCURVE,EXP1,SINERECIP,EXP3,LASTFADECURVE,CONSTANT"),
 			"set_interpolation_mode", "get_interpolation_mode");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "is_environment_aware", PROPERTY_HINT_NONE), "set_is_environment_aware",
-			"get_is_environment_aware");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "room_id", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_room_id",
 			"get_room_id");
 
@@ -222,16 +217,7 @@ void AkEvent3D::_enter_tree()
 {
 	if (Engine::get_singleton()->is_editor_hint())
 	{
-		// note(alex): by caching the value, we eliminate the need to perform the check repeatedly during every frame in
-		// the process callback.
-		is_editor = true;
 		return;
-	}
-
-	if (is_environment_aware)
-	{
-		// todo(alex): set up raycast and get the listener for AK::SoundEngine::SetObjectObstructionAndOcclusion
-		environment_data = memnew(AkEnvironmentData);
 	}
 
 	handle_game_event(AkUtils::GameEvent::GAMEEVENT_ENTER_TREE);
@@ -241,28 +227,7 @@ void AkEvent3D::_ready() { handle_game_event(AkUtils::GameEvent::GAMEEVENT_READY
 
 void AkEvent3D::_exit_tree()
 {
-	if (is_environment_aware)
-	{
-		if (environment_data)
-		{
-			memdelete(environment_data);
-		}
-	}
-
 	handle_game_event(AkUtils::GameEvent::GAMEEVENT_EXIT_TREE);
-}
-
-void AkEvent3D::_process(double)
-{
-	if (is_editor)
-	{
-		return;
-	}
-
-	if (is_environment_aware)
-	{
-		environment_data->update_aux_send(this, get_global_transform().get_origin());
-	}
 }
 
 void AkEvent3D::handle_game_event(AkUtils::GameEvent game_event)
@@ -348,13 +313,6 @@ AkUtils::GameEvent AkEvent3D::get_trigger_on() const { return trigger_on; }
 void AkEvent3D::set_stop_on(AkUtils::GameEvent p_stop_on) { stop_on = p_stop_on; }
 
 AkUtils::GameEvent AkEvent3D::get_stop_on() const { return stop_on; }
-
-void AkEvent3D::set_is_environment_aware(bool p_is_environment_aware)
-{
-	is_environment_aware = p_is_environment_aware;
-}
-
-bool AkEvent3D::get_is_environment_aware() const { return is_environment_aware; }
 
 void AkEvent3D::set_room_id(uint64_t p_room_id) { room_id = p_room_id; }
 

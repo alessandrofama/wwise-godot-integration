@@ -31,8 +31,6 @@
 #include "scene/ak_acoustics_manager.cpp"
 #include "scene/ak_bank.cpp"
 #include "scene/ak_early_reflections.cpp"
-#include "scene/ak_environment.cpp"
-#include "scene/ak_environment_data.cpp"
 #include "scene/ak_event.cpp"
 #include "scene/ak_game_obj.h"
 #include "scene/ak_game_obj_2d.h"
@@ -142,8 +140,6 @@ void register_wwise_types(ModuleInitializationLevel p_level)
 		ClassDB::register_class<AkListener3D>();
 		ClassDB::register_class<AkState>();
 		ClassDB::register_class<AkSwitch>();
-		ClassDB::register_class<AkEnvironmentData>();
-		ClassDB::register_class<AkEnvironment>();
 		ClassDB::register_class<AkEvent2D>();
 		ClassDB::register_class<AkEvent3D>();
 		ClassDB::register_class<AkPortal3D>();
