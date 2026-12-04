@@ -12,6 +12,7 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/sphere_shape3d.hpp>
+#include <godot_cpp/core/math.hpp>
 #include <utility>
 
 namespace
@@ -122,32 +123,51 @@ void AkRoom3D::_bind_methods()
 	ClassDB::bind_method(D_METHOD("get_root_room"), &AkRoom3D::get_root_room);
 	ClassDB::bind_method(D_METHOD("get_room_world_center"), &AkRoom3D::get_room_world_center);
 	ClassDB::bind_method(D_METHOD("get_room_display_name"), &AkRoom3D::get_room_display_name);
+	ClassDB::bind_method(D_METHOD("_dummy_category_getter"), &AkRoom3D::_dummy_category_getter);
 
-	ADD_PROPERTY(
-			PropertyInfo(Variant::OBJECT, "aux_bus", PROPERTY_HINT_NONE, "WwiseAuxBus"), "set_aux_bus", "get_aux_bus");
-	ADD_PROPERTY(
-			PropertyInfo(Variant::FLOAT, "reverb_level", PROPERTY_HINT_NONE), "set_reverb_level", "get_reverb_level");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "transmission_loss", PROPERTY_HINT_NONE), "set_transmission_loss",
-			"get_transmission_loss");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "transmission_loss", PROPERTY_HINT_RANGE, "0,1,0.01"),
+			"set_transmission_loss", "get_transmission_loss");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "distance_behavior", PROPERTY_HINT_ENUM, "Substract,Exclude"),
+			"set_distance_behavior", "get_distance_behavior");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "room_priority", PROPERTY_HINT_NONE), "set_room_priority",
+			"get_room_priority");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "associated_geometry", PROPERTY_HINT_NODE_PATH_VALID_TYPES,
 						 "AkGeometry3D"),
 			"set_associated_geometry", "get_associated_geometry");
-	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "room_tone_event", PROPERTY_HINT_NONE, "WwiseEvent"),
-			"set_room_tone_event", "get_room_tone_event");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "aux_send_level_to_self", PROPERTY_HINT_NONE),
-			"set_aux_send_level_to_self", "get_aux_send_level_to_self");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "keep_registered", PROPERTY_HINT_NONE), "set_keep_registered",
 			"get_keep_registered");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "room_priority", PROPERTY_HINT_NONE), "set_room_priority",
-			"get_room_priority");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "distance_behavior", PROPERTY_HINT_ENUM, "Substract, Exclude"),
-			"set_distance_behavior", "get_distance_behavior");
+	ClassDB::add_property(get_class_static(),
+			PropertyInfo(Variant::NIL, "Room Reverb", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_CATEGORY), "",
+			"_dummy_category_getter");
+	ADD_PROPERTY(
+			PropertyInfo(Variant::OBJECT, "aux_bus", PROPERTY_HINT_NONE, "WwiseAuxBus"), "set_aux_bus", "get_aux_bus");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "reverb_level", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_reverb_level",
+			"get_reverb_level");
+	ClassDB::add_property(get_class_static(),
+			PropertyInfo(Variant::NIL, "Room Tone", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_CATEGORY), "",
+			"_dummy_category_getter");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "room_tone_event", PROPERTY_HINT_NONE, "WwiseEvent"),
+			"set_room_tone_event", "get_room_tone_event");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "aux_send_level_to_self", PROPERTY_HINT_RANGE, "0,1,0.01"),
+			"set_aux_send_level_to_self", "get_aux_send_level_to_self");
+	ClassDB::add_property(get_class_static(),
+			PropertyInfo(Variant::NIL, "Reverb Zone", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_CATEGORY), "",
+			"_dummy_category_getter");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enable_reverb_zone", PROPERTY_HINT_NONE), "set_enable_reverb_zone",
 			"get_enable_reverb_zone");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "parent_room", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "AkRoom3D"),
 			"set_parent_room", "get_parent_room");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "transition_region_width", PROPERTY_HINT_NONE),
 			"set_transition_region_width", "get_transition_region_width");
+}
+
+void AkRoom3D::_validate_property(PropertyInfo& p_property) const
+{
+	if (!enable_reverb_zone &&
+			(p_property.name == StringName("parent_room") || p_property.name == StringName("transition_region_width")))
+	{
+		p_property.usage &= ~PROPERTY_USAGE_EDITOR;
+	}
 }
 
 PackedStringArray AkRoom3D::_get_configuration_warnings() const
@@ -460,7 +480,7 @@ Ref<WwiseAuxBus> AkRoom3D::get_aux_bus() const { return aux_bus; }
 
 void AkRoom3D::set_reverb_level(float p_reverb_level)
 {
-	reverb_level = p_reverb_level;
+	reverb_level = Math::clamp(p_reverb_level, 0.0f, 1.0f);
 	request_wwise_sync(true, false);
 }
 
@@ -468,7 +488,7 @@ float AkRoom3D::get_reverb_level() const { return reverb_level; }
 
 void AkRoom3D::set_transmission_loss(float p_transmission_loss)
 {
-	transmission_loss = p_transmission_loss;
+	transmission_loss = Math::clamp(p_transmission_loss, 0.0f, 1.0f);
 	request_wwise_sync(true, false);
 }
 
@@ -502,7 +522,7 @@ Ref<WwiseEvent> AkRoom3D::get_room_tone_event() const { return room_tone_event; 
 
 void AkRoom3D::set_aux_send_level_to_self(float p_aux_send_level_to_self)
 {
-	aux_send_level_to_self = p_aux_send_level_to_self;
+	aux_send_level_to_self = Math::clamp(p_aux_send_level_to_self, 0.0f, 1.0f);
 	request_wwise_sync(true, false);
 }
 
@@ -542,6 +562,11 @@ void AkRoom3D::set_enable_reverb_zone(bool p_enable)
 		return;
 	}
 	enable_reverb_zone = p_enable;
+
+#if defined(TOOLS_ENABLED)
+	notify_property_list_changed();
+#endif
+
 	if (is_inside_tree())
 	{
 		update_reverb_zone_parent_path();
