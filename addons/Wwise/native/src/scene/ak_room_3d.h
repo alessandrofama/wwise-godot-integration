@@ -24,6 +24,7 @@ class AkRoom3D : public Node3D
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
+	void _validate_property(PropertyInfo& p_property) const;
 
 private:
 	friend class AkAcousticsManager;
@@ -157,4 +158,8 @@ public:
 
 	void set_transition_region_width(float p_width);
 	float get_transition_region_width() const;
+
+	// note (afama): ClassDB::add_property requires a getter even for category-only entries.
+	// This dummy getter allows their headings to appear in the Inspector (workaround).
+	Variant _dummy_category_getter() const { return Variant(); }
 };
