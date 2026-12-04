@@ -138,8 +138,9 @@ void AkPortal3DGizmoPlugin::update_portal_labels(AkPortal3D* p_portal, AkRoom3D*
 
 	for (int side = 0; side < 2; ++side)
 	{
-		const String name = rooms[side] ? rooms[side]->get_room_display_name() : String();
+		const String name = rooms[side] ? rooms[side]->get_room_display_name() : String("Outdoors");
 		real_t pixel_size = LABEL_PIXEL_SIZE;
+
 		if (!name.is_empty())
 		{
 			Ref<TextLine> line;
