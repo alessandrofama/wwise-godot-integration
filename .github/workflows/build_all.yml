@@ -336,5 +336,5 @@ jobs:
       - name: Upload final artifact
         uses: actions/upload-artifact@v4
         with:
-          name: wwise-${{ env.WWISE_VERSION }}-for-godot-${{ env.GODOT_ENGINE_VERSION }}${{ env.PRECISION_SUFFIX }}
+          name: wwise-${{ env.WWISE_VERSION }}-for-godot${{ env.PRECISION_SUFFIX }}
           path: ./
