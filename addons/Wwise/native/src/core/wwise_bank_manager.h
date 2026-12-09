@@ -41,6 +41,7 @@ private:
 		Callable unload_callback;
 
 		bool wants_async_unload{ false };
+		bool is_queued_for_unload{ false };
 
 		BankEntry(const String& p_name, AkBankID p_id, AkBankTypeEnum p_type) :
 				bank_name(p_name), bank_id(p_id), bank_type(p_type)
@@ -138,8 +139,12 @@ private:
 
 	static void _queue_for_unload(BankEntry* entry)
 	{
+		if (entry->is_queued_for_unload)
+			return;
+
 		WwiseLogger::very_verbose_format("[AkBankManager] Queuing bank %s for unload", entry->bank_name);
 		unload_queue.push_back(entry);
+		entry->is_queued_for_unload = true;
 	}
 
 public:
@@ -350,7 +355,7 @@ public:
 		{
 			BankEntry* entry = pair.second;
 			entry->ref_count = 0;
-			unload_queue.push_back(entry);
+			_queue_for_unload(entry);
 		}
 		active_banks.clear();
 	}
@@ -415,6 +420,7 @@ private:
 						"[AkBankManager] Bank %s resurrected from unload queue!", entry->bank_name);
 				unload_queue[i] = unload_queue.back();
 				unload_queue.pop_back();
+				entry->is_queued_for_unload = false;
 				continue;
 			}
 
@@ -436,6 +442,7 @@ private:
 					active_banks.erase(it);
 				}
 
+				entry->is_queued_for_unload = false;
 				delete entry;
 				unload_queue[i] = unload_queue.back();
 				unload_queue.pop_back();
@@ -473,6 +480,7 @@ private:
 					active_banks.erase(it);
 				}
 
+				entry->is_queued_for_unload = false;
 				delete entry;
 				unload_queue[i] = unload_queue.back();
 				unload_queue.pop_back();
