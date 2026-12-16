@@ -39,6 +39,8 @@
 
 using namespace godot;
 
+class WwiseAuxBus;
+
 class Wwise : public Object
 {
 	GDCLASS(Wwise, Object);
@@ -171,6 +173,7 @@ public:
 			AkUtils::AkRoomDistanceBehavior distance_behavior = (AkUtils::AkRoomDistanceBehavior)
 					AkRoomDistanceBehavior_Default);
 	bool remove_room(const Node* game_object);
+	bool set_outdoors_reverb(AkAuxBusID aux_bus_id, float reverb_level = 1.0f);
 	bool set_portal(const Node* game_object, const Transform3D transform, const Vector3& extent, const Node* front_room,
 			const Node* back_room, bool enabled, float adjacent_room_bleed = 1.0f);
 	bool set_adjacent_room_bleed(float adjacent_room_bleed);
