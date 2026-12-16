@@ -165,11 +165,11 @@ void Wwise::_bind_methods()
 			DEFVAL((AkUtils::AkRoomDistanceBehavior)AkRoomDistanceBehavior_Default));
 	ClassDB::bind_method(D_METHOD("remove_room", "game_object"), &Wwise::remove_room);
 	ClassDB::bind_method(
-			D_METHOD("set_portal", "game_object", "transform", "extent", "front_room", "back_room", "enabled",
-					"adjacent_room_bleed"),
+			D_METHOD("set_outdoors_reverb", "aux_bus_id", "reverb_level"), &Wwise::set_outdoors_reverb, DEFVAL(1.0f));
+	ClassDB::bind_method(D_METHOD("set_portal", "game_object", "transform", "extent", "front_room", "back_room",
+								 "enabled", "adjacent_room_bleed"),
 			&Wwise::set_portal, DEFVAL(1.0f));
-	ClassDB::bind_method(
-			D_METHOD("set_adjacent_room_bleed", "adjacent_room_bleed"), &Wwise::set_adjacent_room_bleed);
+	ClassDB::bind_method(D_METHOD("set_adjacent_room_bleed", "adjacent_room_bleed"), &Wwise::set_adjacent_room_bleed);
 	ClassDB::bind_method(D_METHOD("remove_portal", "game_object"), &Wwise::remove_portal);
 	ClassDB::bind_method(
 			D_METHOD("set_portal_obstruction_and_occlusion", "portal", "obstruction_value", "occlusion_value"),
@@ -1278,6 +1278,22 @@ bool Wwise::remove_room(const Node* game_object)
 {
 	AkGameObjectID id = get_ak_game_object_id(game_object);
 	return ERROR_CHECK(AK::Acoustics::RemoveRoom(AkRoomID::FromGameObjectID(id)));
+}
+
+bool Wwise::set_outdoors_reverb(AkAuxBusID aux_bus_id, float reverb_level)
+{
+	ERR_FAIL_COND_V_MSG(!Math::is_finite(reverb_level), false, "Outdoors reverb level must be finite.");
+
+	AkRoomParams room_params{};
+	room_params.ReverbAuxBus = aux_bus_id;
+	room_params.ReverbLevel = Math::clamp(reverb_level, 0.0f, 1.0f);
+
+	if (!ERROR_CHECK(AK::Acoustics::SetRoom(AK::Acoustics::kOutdoorRoomID, room_params, "Outdoors")))
+	{
+		return false;
+	}
+
+	return true;
 }
 
 bool Wwise::set_portal(const Node* game_object, const Transform3D transform, const Vector3& extent,
