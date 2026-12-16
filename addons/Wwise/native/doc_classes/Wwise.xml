@@ -704,6 +704,16 @@
 				Returns [code]true[/code] if succeeded.
 			</description>
 		</method>
+		<method name="set_outdoors_reverb">
+			<return type="bool" />
+			<param index="0" name="aux_bus_id" type="int" />
+			<param index="1" name="reverb_level" type="float" default="1.0" />
+			<description>
+				Sets the reverb Aux Bus ID and reverb level for the automatically created Outdoors room.
+				Pass [code]0[/code] to clear the reverb bus.
+				Returns [code]true[/code] if succeeded.
+			</description>
+		</method>
 		<method name="set_portal">
 			<return type="bool" />
 			<param index="0" name="game_object" type="Node" />
